@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import styles from '../style/index.module.css'
 import * as Types from '../engine/Types'
-import { Vector2 } from '@renderer/engine/Engine'
 import { useRenderer } from './RendererContextProvider'
 import GuideBorder from './GuideBorder'
 import { getLocaleKey, LocaleKey } from '../locales/Locale'
+import Tooltip from './Tooltip'
 
 import SelectIcon from '../assets/icons/navigate.svg'
 import NavigateIcon from '../assets/icons/pan.svg'
@@ -36,8 +36,6 @@ interface ToolbarButtonProps {
 }
 
 function ToolbarButton(props: ToolbarButtonProps): React.ReactElement {
-  const [isTooltipVisible, setVisibility] = useState<boolean>(false);
-  const [tooltipPos, setPos] = useState<Vector2>({ x: 0, y: 0 });
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
       if (document.querySelector('dialog[open]') || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
@@ -60,36 +58,19 @@ function ToolbarButton(props: ToolbarButtonProps): React.ReactElement {
       window.removeEventListener('keydown', handleKeyDown)
     }
   })
-  const changePos = (e: React.MouseEvent<HTMLButtonElement, MouseEvent>): void => {
-    const x = e.clientX;
-    const y = e.clientY - 40;
-    setPos({ x, y });
-  }
   return (
-    <>
+    <Tooltip content={`${props.title} ${props.keyName}`} placement="above">
       <button
         type="button"
         aria-label={props.title}
         aria-pressed={props.isActive}
         className={`${styles['toolbar-button']}${props.isActive ? ` ${styles['button-active']}` : ''}`}
         onClick={props.onAction}
-        onMouseEnter={() => setVisibility(true)}
-        onMouseLeave={() => setVisibility(false)}
-        onMouseMove={changePos}
       >
         <img width={18} src={props.icon} alt="" />
         {props.highlighted && <GuideBorder />}
       </button>
-      {isTooltipVisible && (
-        <div
-          className={styles['toolbar-tooltip']}
-          style={{ left: tooltipPos.x, top: tooltipPos.y }}
-        >
-          {props.title}{' '}
-          <span className={styles['menu-context-key-combination-key']}>{props.keyName}</span>
-        </div>
-      )}
-    </>
+    </Tooltip>
   )
 }
 

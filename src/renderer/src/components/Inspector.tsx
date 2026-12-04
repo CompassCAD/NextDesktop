@@ -31,6 +31,7 @@ import InspectorProperties from './InspectorProperties'
 import HierarchyContextMenu from './HierarchyContextMenu'
 import LayersPanel from './LayersPanel'
 import { selectHierarchyIndexes } from '../engine/Selection'
+import Tooltip from './Tooltip'
 
 enum InspectorState {
   Properties,
@@ -426,7 +427,6 @@ export default function Inspector(): React.ReactElement {
                           }
                         }} /> : <button type="button" aria-pressed={selected}
                         {...layerDragProps(row.members.map(item => item.originalIndex))}
-                        title={getLocaleKey('editor.inspector.general.renameGroup')}
                         onDoubleClick={startRename}
                         onKeyDown={event => {
                           if (event.key === 'F2') { event.preventDefault(); event.stopPropagation(); startRename() }
@@ -472,42 +472,38 @@ export default function Inspector(): React.ReactElement {
       </div>
 
       <div className={`${styles['inspector-bottom']} ${layers ? styles['inspector-bottom-with-layers'] : ''}`}>
-        <button
-          title={getLocaleKey('editor.inspector.menu.properties')}
+        <Tooltip content={getLocaleKey('editor.inspector.menu.properties')}><button
           aria-label={getLocaleKey('editor.inspector.menu.properties')}
           className={inspectorState === InspectorState.Properties ? styles['active'] : ''}
           onClick={() => setInspectorState(InspectorState.Properties)}
         >
           <img width={18} src={PropertiesIcon} alt="" />
           <span>{getLocaleKey('editor.inspector.menu.properties')}</span>
-        </button>
-        <button
-          title={getLocaleKey('editor.inspector.menu.hierarchy')}
+        </button></Tooltip>
+        <Tooltip content={getLocaleKey('editor.inspector.menu.hierarchy')}><button
           aria-label={getLocaleKey('editor.inspector.menu.hierarchy')}
           className={inspectorState === InspectorState.Hierarchy ? styles['active'] : ''}
           onClick={() => setInspectorState(InspectorState.Hierarchy)}
         >
           <img width={18} src={HierarchyIcon} alt="" />
           <span>{getLocaleKey('editor.inspector.menu.hierarchy')}</span>
-        </button>
-        {layers && <button
-          title={getLocaleKey('editor.inspector.menu.layers')}
+        </button></Tooltip>
+        {layers && <Tooltip content={getLocaleKey('editor.inspector.menu.layers')}><button
           aria-label={getLocaleKey('editor.inspector.menu.layers')}
           className={inspectorState === InspectorState.Layers ? styles.active : ''}
           onClick={() => setInspectorState(InspectorState.Layers)}
         >
           <img width={18} src={LayersIcon} alt="" />
           <span>{getLocaleKey('editor.inspector.menu.layers')}</span>
-        </button>}
-        <button
-          title={getLocaleKey('editor.inspector.menu.plugins')}
+        </button></Tooltip>}
+        <Tooltip content={getLocaleKey('editor.inspector.menu.plugins')}><button
           aria-label={getLocaleKey('editor.inspector.menu.plugins')}
           className={inspectorState === InspectorState.Plugins ? styles['active'] : ''}
           onClick={() => setInspectorState(InspectorState.Plugins)}
         >
           <img width={18} src={PluginsIcon} alt="" />
           <span>{getLocaleKey('editor.inspector.menu.plugins')}</span>
-        </button>
+        </button></Tooltip>
       </div>
     </div>
   )

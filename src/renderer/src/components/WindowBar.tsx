@@ -57,7 +57,7 @@ import Minimize from '../assets/icons/minimize.svg'
 import Maximize from '../assets/icons/maximize.svg'
 import Close from '../assets/icons/close.svg'
 import RestoreDown from '../assets/icons/restoredown.svg'
-import { Vector2 } from '@renderer/engine/Engine'
+import Tooltip from './Tooltip'
 
 function MenuButton(props: {
   icon?: string
@@ -68,41 +68,17 @@ function MenuButton(props: {
   titleAttr?: string
 }): React.ReactElement {
   const { icon, onClick, id } = props
-  const [isTooltipVisible, setVisibility] = useState<boolean>(false)
-  const [tooltipPos, setPos] = useState<Vector2>({ x: 0, y: 0 })
-
-  const changePos = (e: React.MouseEvent<HTMLButtonElement, MouseEvent>): void => {
-    const x = e.clientX + 15
-    const y = e.clientY + 15
-    setPos({ x, y })
-  }
   return (
-    <>
+    <Tooltip content={props.title ? `${props.title} ${props.keyCombinations?.join(' ') ?? ''}`.trim() : undefined}>
       <button
         className={styles['window-bar-button']}
         id={id}
         style={{ outline: 'none' }}
-        onMouseEnter={() => setVisibility(true)}
-        onMouseLeave={() => setVisibility(false)}
-        onMouseMove={changePos}
         onClick={onClick}
       >
         {icon && <img src={icon} />}
       </button>
-      {isTooltipVisible && props.title && (
-        <div
-          className={styles['toolbar-tooltip']}
-          style={{ left: tooltipPos.x, top: tooltipPos.y }}
-        >
-          {props.title}{' '}
-          {props.keyCombinations?.map((key, index) => (
-            <span key={index} className={styles['menu-context-key-combination-key']}>
-              {key}
-            </span>
-          ))}
-        </div>
-      )}
-    </>
+    </Tooltip>
   )
 }
 
@@ -130,10 +106,10 @@ function ConnectedAgentAvatars(): React.ReactElement | null {
   }, [])
   if (!agents.length) return null
   return <div className={presenceStyle.windowAvatars} role="group" aria-label={getLocaleKey('agentPresence.connected')}>
-    {agents.map(agent => <span className={presenceStyle.windowAvatar} key={agent.id}
-      title={agent.name} role="img" aria-label={agent.name}>
+    {agents.map(agent => <Tooltip key={agent.id} content={agent.name}><span className={presenceStyle.windowAvatar}
+      role="img" aria-label={agent.name}>
       <AgentAvatar agent={agent} />
-    </span>)}
+    </span></Tooltip>)}
   </div>
 }
 
@@ -480,9 +456,9 @@ export default function WindowBar(): React.ReactElement {
               </button>
             </div>
           )}
-          <button className={styles['window-bar-button']}>
+          <Tooltip content="CompassCAD"><button className={styles['window-bar-button']}>
             <img src={CompassCADLogoMonochrome} />
-          </button>
+          </button></Tooltip>
           <MenuButton
             id="menu-opener"
             icon={MenuIcon}
@@ -555,33 +531,30 @@ export default function WindowBar(): React.ReactElement {
         <ConnectedAgentAvatars />
         {window.process.platform != 'darwin' && (
           <div className={styles['window-bar-right']}>
-            <button
+            <Tooltip content={getLocaleKey('editor.window.minimize')}><button
               className={styles['window-bar-button']}
-              title={getLocaleKey('editor.window.minimize')}
               onClick={() => {
                 window.electron.ipcRenderer.send('minimize')
               }}
             >
               <img src={Minimize} alt={getLocaleKey('editor.window.minimize')} />
-            </button>
-            <button
+            </button></Tooltip>
+            <Tooltip content={isMaximized ? getLocaleKey('editor.window.restore') : getLocaleKey('editor.window.maximize')}><button
               className={styles['window-bar-button']}
-              title={isMaximized ? getLocaleKey('editor.window.restore') : getLocaleKey('editor.window.maximize')}
               onClick={() => {
                 window.electron.ipcRenderer.send('maximize')
               }}
             >
               <img src={isMaximized ? RestoreDown : Maximize} alt={isMaximized ? getLocaleKey('editor.window.restore') : getLocaleKey('editor.window.maximize')} />
-            </button>
-            <button
+            </button></Tooltip>
+            <Tooltip content={getLocaleKey('common.close')}><button
               className={styles['window-bar-button'] + ' ' + styles['window-close']}
-              title={getLocaleKey('common.close')}
               onClick={() => {
                 window.electron.ipcRenderer.send('close')
               }}
             >
               <img src={Close} alt={getLocaleKey('common.close')} />
-            </button>
+            </button></Tooltip>
           </div>
         )}
       </div>

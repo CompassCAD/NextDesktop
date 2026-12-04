@@ -10,6 +10,7 @@ import styles from '../style/inspectorProperties.module.css'
 import Slider from './CustomSlider'
 import ImagePicker from './ImagePicker'
 import SelectionLayerPicker from './SelectionLayerPicker'
+import Tooltip from './Tooltip'
 
 type PropertyChange = (key: string, value: string | boolean | number) => void
 
@@ -39,9 +40,9 @@ function NumberField({
       {!inline && <span className={styles.label}>{label}</span>}
       <span className={styles.numberControl}>
         {inline && (
-          <span className={styles.axis} title={label}>
+          <Tooltip content={label}><span className={styles.axis}>
             {shortLabel ?? label}
-          </span>
+          </span></Tooltip>
         )}
         <input
           type="number"

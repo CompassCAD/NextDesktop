@@ -612,6 +612,10 @@
   font-size: 10pt;
   backdrop-filter: blur(5px);
 }
+.tooltip-anchor {
+  position: relative;
+  display: contents;
+}
 .osl-modal-licenses {
   background-color: var(--primary);
   color: var(--text);

@@ -6,6 +6,7 @@ import { getLocaleKey } from '../locales/Locale'
 import DragIcon from '../assets/icons/draggablehandle.svg'
 import TrashIcon from '../assets/icons/trash.svg'
 import SelectionLayerPicker from './SelectionLayerPicker'
+import Tooltip from './Tooltip'
 import inspector from '../style/index.module.css'
 import styles from '../style/layers.module.css'
 
@@ -150,13 +151,12 @@ export default function LayersPanel({ renderer, layers, selection }: {
             clearDrag()
           }}
           onDragEnd={clearDrag}>
-          <span className={styles.grip} draggable={canDrag} onDragStart={startDrag} aria-hidden="true"
-            title={canDrag ? t('reorderHint') : undefined}>
+          <Tooltip content={canDrag ? t('reorderHint') : undefined} placement="above">
+          <span className={styles.grip} draggable={canDrag} onDragStart={startDrag} aria-hidden="true">
             <img src={DragIcon} alt="" draggable={false} />
-          </span>
-          {renaming ? <input autoFocus className={`${inspector['hierarchy-group-name']} ${styles.input}`}
+          </span></Tooltip>
+          {renaming ? <Tooltip content={editing.invalid ? t('invalidName') : undefined}><input autoFocus className={`${inspector['hierarchy-group-name']} ${styles.input}`}
             aria-label={t('name')} aria-invalid={editing.invalid} value={editing.name}
-            title={editing.invalid ? t('invalidName') : undefined}
             onFocus={event => event.currentTarget.select()}
             onChange={event => setEditing({ id: layer.id, name: event.target.value })}
             onBlur={() => finishRename(false)}
@@ -166,7 +166,7 @@ export default function LayersPanel({ renderer, layers, selection }: {
                 event.stopPropagation()
                 finishRename(true, event.key === 'Escape')
               }
-            }} /> : <button type="button"
+            }} /></Tooltip> : <Tooltip content={renameable ? t('renameHint').replace('{layer}', () => layer.name) : layer.name} placement="above"><button type="button"
               ref={node => {
                 if (node && restoreFocus.current === layer.id) {
                   restoreFocus.current = null
@@ -176,7 +176,6 @@ export default function LayersPanel({ renderer, layers, selection }: {
               className={`${inspector['componentlist-selector']} ${styles.name}`}
               aria-pressed={activeRow}
               aria-keyshortcuts={[renameable ? 'F2' : '', canDrag ? 'Shift+ArrowUp Shift+ArrowDown' : ''].filter(Boolean).join(' ') || undefined}
-              title={renameable ? t('renameHint').replace('{layer}', () => layer.name) : layer.name}
               draggable={canDrag} onDragStart={startDrag}
               onClick={() => renderer.setActiveDrawingLayer(layer.id)}
               onDoubleClick={() => startRename(layer)}
@@ -192,22 +191,22 @@ export default function LayersPanel({ renderer, layers, selection }: {
                 }
               }}>
               <span>{layer.name}</span>
-            </button>}
-          <button type="button" className={`${inspector['hierarchy-group-toggle']} ${styles.iconButton}`}
-            title={visibleLabel} aria-label={visibleLabel} aria-pressed={layer.visible} disabled={!editable}
+            </button></Tooltip>}
+          <Tooltip content={visibleLabel}><button type="button" className={`${inspector['hierarchy-group-toggle']} ${styles.iconButton}`}
+            aria-label={visibleLabel} aria-pressed={layer.visible} disabled={!editable}
             onClick={() => renderer.updateDrawingLayer(layer.id, { visible: !layer.visible })}>
             <VisibilityIcon visible={layer.visible} />
-          </button>
-          <button type="button" className={`${inspector['hierarchy-group-toggle']} ${styles.iconButton}`}
-            title={lockedLabel} aria-label={lockedLabel} aria-pressed={layer.locked} disabled={!editable}
+          </button></Tooltip>
+          <Tooltip content={lockedLabel}><button type="button" className={`${inspector['hierarchy-group-toggle']} ${styles.iconButton}`}
+            aria-label={lockedLabel} aria-pressed={layer.locked} disabled={!editable}
             onClick={() => renderer.updateDrawingLayer(layer.id, { locked: !layer.locked })}>
             <LockIcon locked={layer.locked} />
-          </button>
-          <button type="button" className={`${inspector['hierarchy-group-toggle']} ${styles.iconButton}`}
-            title={canRemove ? t('removeWithObjects') : removeLabel} aria-label={removeLabel} disabled={!canRemove}
+          </button></Tooltip>
+          <Tooltip content={canRemove ? t('removeWithObjects') : removeLabel}><button type="button" className={`${inspector['hierarchy-group-toggle']} ${styles.iconButton}`}
+            aria-label={removeLabel} disabled={!canRemove}
             onClick={() => renderer.removeDrawingLayer(layer.id)}>
             <img src={TrashIcon} alt="" draggable={false} />
-          </button>
+          </button></Tooltip>
         </div>
       })}
     </div>
