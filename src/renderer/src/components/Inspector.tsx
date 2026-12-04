@@ -3,7 +3,6 @@ import styles from '../style/index.module.css'
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { useRenderer } from './RendererContextProvider'
 import CollapseToRight from '../assets/icons/collapse-right.svg'
-import NoPropertiesIcon from '../assets/icons/unselected-state.svg'
 import NoHierarchyIcon from '../assets/icons/no-hierarchy.svg'
 
 import PointSymbol from '../assets/icons/point.svg'
@@ -24,29 +23,13 @@ import LayersIcon from '../assets/icons/uplayer.svg'
 import PluginsPanel from '../plugins/PluginsPanel'
 import SearchIcon from '../assets/icons/search.svg'
 import DropDownIcon from '../assets/icons/dropdown.svg'
-import {
-  Component,
-  Point,
-  Line,
-  Circle,
-  Rectangle,
-  Measure,
-  Label,
-  Arc,
-  Shape,
-  Picture,
-  Polygon,
-  BoundBox,
-  componentTypes
-} from '../engine/Component'
-import Slider from './CustomSlider'
+import { Circle, Component, Line, Point, Polygon, componentTypes } from '../engine/Component'
 import { getLocaleKey } from '../locales/Locale'
 import Types from '@renderer/engine/Types'
 import { Vector2 } from '@renderer/engine/Engine'
-import ImagePicker from './ImagePicker'
+import InspectorProperties from './InspectorProperties'
 import HierarchyContextMenu from './HierarchyContextMenu'
 import LayersPanel from './LayersPanel'
-import SelectionLayerPicker from './SelectionLayerPicker'
 import { selectHierarchyIndexes } from '../engine/Selection'
 
 enum InspectorState {
@@ -55,19 +38,6 @@ enum InspectorState {
   Layers,
   Plugins
 }
-
-type AnyComponent =
-  | Point
-  | Line
-  | Circle
-  | Rectangle
-  | Measure
-  | Label
-  | Arc
-  | Shape
-  | Picture
-  | Polygon
-  | BoundBox
 
 export default function Inspector(): React.ReactElement {
   const componentImages: string[] = [
@@ -89,15 +59,13 @@ export default function Inspector(): React.ReactElement {
   const [inspectorTab, setInspectorState] = useState<InspectorState>(InspectorState.Properties)
   const layers = renderer?.logicDisplay?.layers
   const inspectorState = !layers && inspectorTab === InspectorState.Layers ? InspectorState.Properties : inspectorTab
-  const [component, setComponent] = useState<AnyComponent | null>(null)
+  const [component, setComponent] = useState<Component | null>(null)
   const [isHidden, setIsHidden] = useState<boolean>(false)
   const [hierarchySearch, setHierarchySearch] = useState<string>('')
   const [componentArray, setComponentArray] = useState<Component[]>([])
 
   const [selection, setSelection] = useState<number[]>([])
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
-  const [scaleFactor, setScaleFactor] = useState('1')
-  const appliedScale = useRef(1)
   const [renamingGroup, setRenamingGroup] = useState<string | null>(null)
   const [groupNameDraft, setGroupNameDraft] = useState('')
   const cancelRename = useRef(false)
@@ -149,10 +117,6 @@ export default function Inspector(): React.ReactElement {
   const selectedGroup = selectedGroupId && selection.every(index => componentArray[index]?.groupId === selectedGroupId)
     ? hierarchyRows.find(row => row.groupId === selectedGroupId)
     : undefined
-  const selectionBounds = selection.length ? renderer?.getSelectionBounds() : null
-  const selectionLayerPicker = renderer && layers && <SelectionLayerPicker
-    renderer={renderer} layers={layers} selection={selection} compact />
-
   const visibleRows = hierarchy.flatMap(row => {
     const children = row.members.map(item => ({ key: 'component:' + item.originalIndex, indexes: [item.originalIndex] }))
     return row.groupId ? [{ key: 'group:' + row.groupId, indexes: row.members.map(item => item.originalIndex) },
@@ -257,7 +221,7 @@ export default function Inspector(): React.ReactElement {
       if (selected) {
         // Create a shallow copy while preserving prototype/class instance methods
         const cloned = Object.assign(Object.create(Object.getPrototypeOf(selected)), selected)
-        setComponent(cloned as AnyComponent)
+        setComponent(cloned)
         return
       }
     }
@@ -288,45 +252,27 @@ export default function Inspector(): React.ReactElement {
     }
   }, [renderer, syncSelectedComponent])
 
+  const selectedSource =
+    renderer && renderer.selectedComponent !== null
+      ? renderer.logicDisplay?.components[renderer.selectedComponent]
+      : undefined
+
   const handleComponentChange = (key: string, value: string | boolean | number): void => {
-    if (!component || !renderer || !renderer.logicDisplay || renderer.selectedComponent === null) {
-      return
-    }
+    if (!renderer || renderer.readonly || !renderer.logicDisplay || renderer.selectedComponent === null) return
 
-    const activeComp = renderer.logicDisplay.components[renderer.selectedComponent] as Record<
-      string,
-      any
-    >
-    if (!activeComp) return
+    const activeComp = renderer.logicDisplay.components[renderer.selectedComponent]
+    if (
+      !activeComp ||
+      activeComp !== selectedSource ||
+      !renderer.logicDisplay.canEditLayer(activeComp) ||
+      Reflect.get(activeComp, key) === value
+    ) return
 
-    // Apply values directly onto the engine reference
-    activeComp[key] = value
-
+    Object.assign(activeComp, { [key]: value })
     renderer.markDirty('instantaneous component change')
     renderer.saveState()
-
-    // Sync state to trigger component re-render
     syncSelectedComponent()
     setComponentArray([...renderer.logicDisplay.components])
-  }
-
-  const handlePositionChange = (key: string, rawVal: string): void => {
-    const val = parseFloat(rawVal)
-    handleComponentChange(key, isNaN(val) ? 0 : val)
-  }
-
-  const handleSizeChange = (dimension: 'width' | 'height', rawVal: string): void => {
-    if (!component) return
-    const val = parseFloat(rawVal)
-    const num = isNaN(val) ? 0 : val
-
-    if (dimension === 'width' && 'x1' in component) {
-      const x1 = (component as any).x1 ?? 0
-      handleComponentChange('x2', x1 + num)
-    } else if (dimension === 'height' && 'y1' in component) {
-      const y1 = (component as any).y1 ?? 0
-      handleComponentChange('y2', y1 + num)
-    }
   }
 
   const animateToComponentOrigin = (index: number): void => {
@@ -412,346 +358,17 @@ export default function Inspector(): React.ReactElement {
       </div>
 
       <div className={styles['inspector-content']}>
-        {inspectorState === InspectorState.Properties &&
-          (selection.length > 1 ? (
-            <div className={styles['inspector-dynamic-form']}>
-              <h3>{selectedGroup?.name ?? `${getLocaleKey('editor.inspector.general.selection')} · ${selection.length}`}</h3>
-              {selectionLayerPicker}
-              {selectionBounds && <div className={styles['input-group-row']}>
-                <label>{getLocaleKey('editor.inspector.general.position')}</label>
-                <div>
-                  {(['x', 'y'] as const).map(axis => (
-                    <input key={axis} type="number" aria-label={getLocaleKey('editor.inspector.general.position') + ' ' + axis.toUpperCase()}
-                      disabled={renderer?.readonly} value={axis === 'x' ? selectionBounds.minX : selectionBounds.minY}
-                      onChange={event => {
-                        if (!event.target.value) return
-                        const value = Number(event.target.value)
-                        renderer?.moveSelection(axis === 'x' ? value - selectionBounds.minX : 0,
-                          axis === 'y' ? value - selectionBounds.minY : 0)
-                      }} />
-                  ))}
-                </div>
-              </div>}
-              <div className={styles['input-container']}>
-                <label htmlFor="selection-scale">{getLocaleKey('editor.inspector.general.scale')}</label>
-                <input id="selection-scale" type="number" min="0.001" step="any"
-                  disabled={renderer?.readonly} value={scaleFactor}
-                  onFocus={() => {
-                    appliedScale.current = 1
-                    setScaleFactor('1')
-                  }}
-                  onChange={event => {
-                    const rawValue = event.target.value
-                    setScaleFactor(rawValue)
-                    const nextScale = Number(rawValue)
-                    if (!renderer || renderer.readonly || !Number.isFinite(nextScale) || nextScale < 0.001) return
-                    // Each value is relative to the size when editing began, not the last keystroke.
-                    renderer.scaleSelection(nextScale / appliedScale.current)
-                    appliedScale.current = nextScale
-                  }}
-                  onBlur={() => {
-                    appliedScale.current = 1
-                    setScaleFactor('1')
-                  }} />
-              </div>
-            </div>
-          ) : component == null ? (
-            <div className={styles['properties-nothing']}>
-              <img src={NoPropertiesIcon} width={56} alt={getLocaleKey('editor.inspector.general.unselected')} />
-              <p>{getLocaleKey('editor.inspector.properties.nothingOnSelected')}</p>
-            </div>
-          ) : (
-            <div className={styles['inspector-dynamic-form']}>
-              {/* Active */}
-              <div className={styles['input-container']}>
-                <label>{getLocaleKey('editor.inspector.general.active')}</label>
-                <input
-                  type="checkbox"
-                  checked={component.active}
-                  onChange={(e) => handleComponentChange('active', e.target.checked)}
-                />
-              </div>
-
-              {/* Radius */}
-              {'radius' in component && (
-                <div className={styles['input-container']}>
-                  <label>{getLocaleKey('editor.inspector.general.radius')}</label>
-                  <input
-                    type="number"
-                    value={(component as any).radius}
-                    onChange={(e) => handleComponentChange('radius', parseFloat(e.target.value))}
-                  />
-                </div>
-              )}
-
-              {'rotation' in component && (
-                <div className={styles['input-container']}>
-                  <label>{getLocaleKey('editor.inspector.general.rotation')}</label>
-                  <input
-                    type="number"
-                    value={(component as any).rotation}
-                    onChange={(e) => handleComponentChange('rotation', parseFloat(e.target.value))}
-                  />
-                </div>
-              )}
-
-              {/* Name */}
-              {'name' in component && (
-                <div className={styles['input-container']}>
-                  <label>{getLocaleKey('editor.inspector.general.name')}</label>
-                  <input
-                    type="text"
-                    value={component.name}
-                    onChange={(e) => handleComponentChange('name', e.target.value)}
-                  />
-                </div>
-              )}
-
-              {/* Color */}
-              {!(component instanceof Polygon) && 'color' in component && (
-                <div className={styles['input-container']}>
-                  <label>{getLocaleKey('editor.inspector.general.color')}</label>
-                  <input
-                    type="color"
-                    value={(component as any).color ?? '#000000'}
-                    onChange={(e) => handleComponentChange('color', e.target.value)}
-                  />
-                </div>
-              )}
-
-              {/* Opacity via Custom Slider */}
-              <div className={styles['input-container']}>
-                <label>{getLocaleKey('editor.inspector.general.opacity')}</label>
-                <Slider
-                  min={0}
-                  max={100}
-                  defaultValue={component.opacity}
-                  onChange={(v) => handleComponentChange('opacity', v)}
-                />
-              </div>
-
-              {selectionLayerPicker}
-
-              {/* Position: Point, Label, Picture, Shape */}
-              {(component instanceof Point ||
-                component instanceof Label ||
-                component instanceof Picture ||
-                component instanceof Shape) && (
-                <div className={styles['input-group-row']}>
-                  <label>{getLocaleKey('editor.inspector.general.position')}</label>
-                  <div>
-                    <input
-                      type="number"
-                      value={(component as any).x ?? ''}
-                      onChange={(e) => handlePositionChange('x', e.target.value)}
-                    />
-                    <input
-                      type="number"
-                      value={(component as any).y ?? ''}
-                      onChange={(e) => handlePositionChange('y', e.target.value)}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Position & Size: Line, Circle, Rectangle, Measure, BoundBox */}
-              {(component instanceof Line ||
-                component instanceof Circle ||
-                component instanceof Rectangle ||
-                component instanceof Measure ||
-                component instanceof BoundBox) && (
-                <>
-                  <div className={styles['input-group-row']}>
-                    <label>{getLocaleKey('editor.inspector.general.position')}</label>
-                    <div>
-                      <input
-                        type="number"
-                        value={(component as any).x1 ?? ''}
-                        onChange={(e) => handlePositionChange('x1', e.target.value)}
-                      />
-                      <input
-                        type="number"
-                        value={(component as any).y1 ?? ''}
-                        onChange={(e) => handlePositionChange('y1', e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  <div className={styles['input-group-row']}>
-                    <label>{getLocaleKey('editor.inspector.general.size')}</label>
-                    <div>
-                      <input
-                        type="number"
-                        value={
-                          typeof (component as any).x2 === 'number' &&
-                          typeof (component as any).x1 === 'number'
-                            ? (component as any).x2 - (component as any).x1
-                            : ''
-                        }
-                        onChange={(e) => handleSizeChange('width', e.target.value)}
-                        placeholder={getLocaleKey('editor.inspector.general.width')}
-                      />
-                      <input
-                        type="number"
-                        value={
-                          typeof (component as any).y2 === 'number' &&
-                          typeof (component as any).y1 === 'number'
-                            ? (component as any).y2 - (component as any).y1
-                            : ''
-                        }
-                        onChange={(e) => handleSizeChange('height', e.target.value)}
-                        placeholder={getLocaleKey('editor.inspector.general.height')}
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* Arc Coverage */}
-              {component instanceof Arc && (
-                <>
-                  <div className={styles['input-group-row']}>
-                    <label>{getLocaleKey('editor.inspector.general.position')}</label>
-                    <div>
-                      <input
-                        type="number"
-                        value={(component as any).x1 ?? ''}
-                        onChange={(e) => handlePositionChange('x1', e.target.value)}
-                      />
-                      <input
-                        type="number"
-                        value={(component as any).y1 ?? ''}
-                        onChange={(e) => handlePositionChange('y1', e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  <div className={styles['input-group-row']}>
-                    <label>{getLocaleKey('editor.inspector.general.size')}</label>
-                    <div>
-                      <input
-                        type="number"
-                        value={
-                          typeof (component as any).x2 === 'number' &&
-                          typeof (component as any).x1 === 'number'
-                            ? (component as any).x2 - (component as any).x1
-                            : ''
-                        }
-                        onChange={(e) => handleSizeChange('width', e.target.value)}
-                        placeholder={getLocaleKey('editor.inspector.general.width')}
-                      />
-                      <input
-                        type="number"
-                        value={
-                          typeof (component as any).y2 === 'number' &&
-                          typeof (component as any).y1 === 'number'
-                            ? (component as any).y2 - (component as any).y1
-                            : ''
-                        }
-                        onChange={(e) => handleSizeChange('height', e.target.value)}
-                        placeholder={getLocaleKey('editor.inspector.general.height')}
-                      />
-                    </div>
-                  </div>
-                  <div className={styles['input-group-row']}>
-                    <label>{getLocaleKey('editor.inspector.general.coverage')}</label>
-                    <div>
-                      <input
-                        type="number"
-                        value={component.x3 ?? ''}
-                        onChange={(e) => handlePositionChange('x3', e.target.value)}
-                      />
-                      <input
-                        type="number"
-                        value={component.y3 ?? ''}
-                        onChange={(e) => handlePositionChange('y3', e.target.value)}
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* Text Properties */}
-              {component instanceof Label && (
-                <>
-                  <h3>{getLocaleKey('editor.inspector.text.heading')}</h3>
-                  <div className={styles['input-container']}>
-                    <label>{getLocaleKey('editor.inspector.text.text')}</label>
-                    <input
-                      type="text"
-                      style={{width: '50%'}}
-                      value={component.text ?? ''}
-                      onChange={(e) => handleComponentChange('text', e.target.value)}
-                    />
-                  </div>
-                  <div className={styles['input-container']}>
-                    <label>{getLocaleKey('editor.inspector.text.fontSize')}</label>
-                    <input
-                      type="number"
-                      value={component.fontSize ?? ''}
-                      onChange={(e) =>
-                        handleComponentChange('fontSize', parseFloat(e.target.value))
-                      }
-                    />
-                  </div>
-                </>
-              )}
-
-              {/* Picture Properties */}
-              {component instanceof Picture && (
-                <>
-                  <h3>{getLocaleKey('editor.inspector.picture.heading')}</h3>
-                  <div className={styles['input-container']}>
-                    <label>{getLocaleKey('editor.inspector.picture.source')}</label>
-                    <ImagePicker
-                      defaultValue={component.pictureSource ?? ''}
-                      onChange={(newValue) => handleComponentChange('pictureSource', newValue)}
-                    />
-                  </div>
-                </>
-              )}
-
-              {/* Polygon Properties */}
-              {component instanceof Polygon && (
-                <>
-                  <h3>{getLocaleKey('editor.inspector.polygon.heading')}</h3>
-                  <div className={styles['input-container']}>
-                    <label>{getLocaleKey('editor.inspector.polygon.fillColor')}</label>
-                    <input
-                      type="color"
-                      value={component.color ?? '#ffffff'}
-                      onChange={(e) => handleComponentChange('color', e.target.value)}
-                    />
-                  </div>
-                  <div className={styles['input-container']}>
-                    <label>{getLocaleKey('editor.inspector.polygon.strokeColor')}</label>
-                    <input
-                      type="color"
-                      value={component.strokeColor ?? '#000000'}
-                      onChange={(e) => handleComponentChange('strokeColor', e.target.value)}
-                    />
-                  </div>
-                  <div className={styles['input-container']}>
-                    <label>{getLocaleKey('editor.inspector.polygon.enableStroke')}</label>
-                    <input
-                      type="checkbox"
-                      checked={component.enableStroke ?? true}
-                      onChange={(e) => handleComponentChange('enableStroke', e.target.checked)}
-                    />
-                  </div>
-                </>
-              )}
-
-              {/* Shape Properties */}
-              {component instanceof Shape && (
-                <>
-                  <h3>{getLocaleKey('editor.inspector.general.shapeGroup')}</h3>
-                  <div className={styles['input-container']}>
-                    <label>{getLocaleKey('editor.inspector.general.children')}</label>
-                    <span>{component.components.length}</span>
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
+        {inspectorState === InspectorState.Properties && (
+          <InspectorProperties
+            key={selection.length > 1 ? selection.join(',') : renderer?.selectedComponent ?? 'empty'}
+            component={component}
+            icon={component ? componentImages[component.type] : undefined}
+            renderer={renderer}
+            selection={selection}
+            groupName={selectedGroup?.name}
+            onChange={handleComponentChange}
+          />
+        )}
 
         {inspectorState === InspectorState.Hierarchy && (
           <div className={styles['hierarchy-column']} onContextMenu={event => openHierarchyMenu(event)}>

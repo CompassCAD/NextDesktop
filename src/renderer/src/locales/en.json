@@ -137,7 +137,9 @@
     "inspector": {
       "header": "Inspector",
       "properties": {
-        "nothingOnSelected": "Select a component, then your component details should appear here.",
+        "nothingOnSelected": "Select an object to view and edit its properties.",
+        "geometry": "Geometry",
+        "appearance": "Appearance",
         "nothingOnHierarchy": "Nothing on the hierarchy, go place something and your component list will go here.",
         "extensionLoading": "Loading plugins...",
         "noPluginsLoaded": "No plugins are loaded. Install your first plugin with Lua by pasting your Lua extension file, in this directory.",
@@ -174,6 +176,8 @@
         "opacity": "Opacity",
         "rotation": "Rotation",
         "position": "Position",
+        "x": "X",
+        "y": "Y",
         "size": "Size",
         "coverage": "Coverage",
         "group": "Group",
@@ -184,7 +188,9 @@
         "groupName": "Group name",
         "renameGroup": "Double-click or press F2 to rename group",
         "width": "Width",
+        "widthShort": "W",
         "height": "Height",
+        "heightShort": "H",
         "shapeGroup": "Shape Group",
         "children": "Child Components",
         "unselected": "Nothing selected"

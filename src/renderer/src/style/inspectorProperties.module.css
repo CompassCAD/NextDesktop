@@ -1,0 +1,307 @@
+.panel {
+  --control-surface: color-mix(in srgb, var(--text) 5%, var(--primary-background));
+  --control-border: color-mix(in srgb, var(--outline) 45%, transparent);
+  --muted-text: color-mix(in srgb, var(--text) 73%, var(--primary-background));
+
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 2px 1px 8px;
+  overflow-y: auto;
+}
+
+.object {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 9px;
+}
+
+.object > .field {
+  flex: 1;
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+
+.icon img {
+  width: 17px;
+  height: 17px;
+}
+
+.name {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: none;
+  border-radius: 6px;
+  background: var(--primary-background);
+  padding: 4px 6px;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.selectionSummary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.selectionSummary h3 {
+  font: 700 18px var(--font-heading);
+}
+
+.fields,
+.pair {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fields {
+  display: grid;
+  gap: 10px;
+}
+
+.section {
+  display: grid;
+  gap: 7px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--control-border);
+}
+
+.section h3 {
+  font: 900 18px var(--font-heading);
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  color: var(--muted-text);
+  font: 500 12px var(--font);
+  overflow-wrap: anywhere;
+}
+
+.pair legend {
+  padding: 0 0 4px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.inlineControl {
+  min-width: 0;
+}
+
+.control,
+.numberControl,
+.swatchControl {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 31px;
+  border: none;
+  border-radius: 7px;
+  background: var(--control-surface);
+  color: var(--text);
+}
+
+.control,
+.numberControl input {
+  width: 100%;
+  font: 400 13px var(--font);
+}
+
+.control,
+.numberControl {
+  padding: 4px 7px;
+}
+
+.control:hover:not(:disabled),
+.name:hover:not(:disabled),
+.numberControl:hover:not(:has(:disabled)),
+.swatchControl:hover:not(:has(:disabled)) {
+  border-color: var(--outline);
+}
+
+.numberControl,
+.swatchControl {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.numberControl:focus-within,
+.swatchControl:focus-within {
+  border-color: var(--theme);
+  outline: 1px solid var(--theme);
+}
+
+.numberControl input {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  appearance: textfield;
+  background: transparent;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.numberControl input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.axis,
+.unit {
+  color: var(--muted-text);
+  font: 500 11px var(--font);
+}
+
+.axis {
+  flex: none;
+}
+
+.toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.object .toggle {
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: center;
+  text-align: center;
+}
+
+.toggle input[type='checkbox'] {
+  flex: none;
+  width: 30px;
+  height: 17px;
+  border: 1px solid var(--outline);
+  border-radius: 20px;
+  background: var(--primary-background);
+  cursor: pointer;
+}
+
+.toggle input[type='checkbox']:checked {
+  border-color: var(--theme);
+  background: var(--theme);
+}
+
+.toggle input[type='checkbox']::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--muted-text);
+}
+
+.toggle input[type='checkbox']:checked::before {
+  transform: translateX(13px);
+  background: var(--text);
+}
+
+.toggle input[type='checkbox']:checked::after {
+  content: none;
+}
+
+.swatchControl {
+  position: relative;
+  padding: 4px 7px;
+  gap: 8px;
+}
+
+.swatch {
+  flex: 0 0 22px;
+  height: 17px;
+  border-radius: 4px;
+}
+
+.colorValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 12px var(--font-monospace);
+}
+
+.swatchControl input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.stat dd {
+  color: var(--text);
+  font: 500 12px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+.opacity,
+.layer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.layer .control {
+  padding-inline: 7px;
+  color-scheme: dark;
+}
+
+.panel :disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+@container (max-width: 165px) {
+  .object {
+    flex-wrap: wrap;
+  }
+
+  .object > .field {
+    flex-basis: calc(100% - 41px);
+  }
+
+  .object .toggle {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}
