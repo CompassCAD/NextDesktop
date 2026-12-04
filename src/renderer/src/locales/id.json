@@ -97,12 +97,15 @@
         "extensionLoading": "Memuat plugin...",
         "noPluginsLoaded": "Tidak ada plugin yang termuat. Pasanglah plugin pertama dengan Lua dengan menyalin file plugin Lua Anda ke direktori ini.",
         "searchInHierarchy": "Cari di hierarki...",
-        "openPluginsFolder": "Buka folder plugin"
+        "openPluginsFolder": "Buka folder plugin",
+        "appearance": "Tampilan",
+        "geometry": "Geometri"
       },
       "menu": {
         "properties": "Properti",
         "hierarchy": "Hierarki",
-        "plugins": "Plugin"
+        "plugins": "Plugin",
+        "layers": "Lapisan"
       },
       "general": {
         "active": "Aktif",
@@ -125,7 +128,11 @@
         "height": "Tinggi",
         "shapeGroup": "Grup Bentuk",
         "children": "Komponen Anak",
-        "unselected": "Tidak ada yang dipilih"
+        "unselected": "Tidak ada yang dipilih",
+        "heightShort": "T",
+        "widthShort": "L",
+        "x": "X",
+        "y": "Y"
       },
       "text": {
         "heading": "Properti Label",
@@ -149,6 +156,22 @@
         "url": "URL Gambar",
         "selected": "Gambar terpilih",
         "upload": "Unggah gambar"
+      },
+      "layers": {
+        "add": "Tambahkan lapisan",
+        "newLayer": "Lapisan Baru",
+        "renameHint": "{layer} (klik dua kali atau tekan F2 untuk mengganti nama)",
+        "reorderHint": "Seret untuk mengurutkan ulang lapisan",
+        "removeNamedLayer": "Hapus lapisan {layer}",
+        "removeWithObjects": "Hapus lapisan dan pindahkan objeknya ke lapisan 0",
+        "name": "Nama lapisan",
+        "showLayer": "Tampilkan lapisan {layer}",
+        "lockLayer": "Kunci lapisan {layer}",
+        "invalidName": "Masukkan nama lapisan yang unik.",
+        "noActiveLayer": "Tampilkan dan buka kunci lapisan untuk menggambar di atasnya.",
+        "layer": "Lapisan",
+        "assignSelection": "Pindahkan pilihan ke lapisan",
+        "mixedLayers": "Beberapa lapisan"
       }
     },
     "drawing": {
@@ -283,18 +306,18 @@
     "paperSetup": "Kertas & kanvas",
     "measurements": "Pengukuran & skala",
     "documentOnly": "Disimpan bersama desain ini",
-    "name": "Document name",
-    "author": "Author",
-    "project": "Project / drawing number",
-    "revision": "Revision",
-    "description": "Description / notes",
+    "name": "Nama dokumen",
+    "author": "Penulis",
+    "project": "Proyek / nomor gambar",
+    "revision": "Revisi",
+    "description": "Deskripsi / catatan",
     "nameHelp": "Nama dokumen tidak bergantung pada nama berkas. Nama ini disarankan saat pertama kali menyimpan desain.",
     "canvas": "Templat kanvas",
     "infinite": "Kanvas tak terbatas",
     "paperCanvas": "Templat kertas",
     "canvasHelp": "Mulai dengan kanvas tanpa batas atau templat kertas nyata. Kertas dan margin adalah panduan yang berpusat pada titik asal; geometri di luarnya tetap dapat diedit.",
-    "paper": "Paper size",
-    "custom": "Custom size",
+    "paper": "Ukuran kertas",
+    "custom": "Ukuran khusus",
     "orientation": "Orientasi",
     "portrait": "Potret",
     "landscape": "Lansekap",
@@ -308,7 +331,7 @@
     "printableSize": "Cakupan di dalam margin",
     "measurementUnit": "Satuan pengukuran dokumen",
     "measurementPrecision": "Jumlah desimal",
-    "scale": "Default drawing scale",
+    "scale": "Skala gambar default",
     "scalePreset": "Preset skala",
     "chooseScale": "Pilih preset…",
     "scaleNumerator": "Satuan kertas",
@@ -343,14 +366,16 @@
     "backToTemplates": "Kembali ke templat",
     "legacyWarningHeading": "Ekspor hanya geometri ke format .ccad lama?",
     "exportOutsidePaperHeading": "Ekspor dengan pemotongan?",
-    "exportOutsidePaper": "Sebagian gambar berada di luar kertas dan akan terpotong. Pilih Tidak untuk menyesuaikan ukuran kertas atau skala gambar di Properti Dokumen."
+    "exportOutsidePaper": "Sebagian gambar berada di luar kertas dan akan terpotong. Pilih Tidak untuk menyesuaikan ukuran kertas atau skala gambar di Properti Dokumen.",
+    "legacyLayersWarning": "Ekspor ini menyertakan semua geometri, tetapi menghapus penetapan lapisan, visibilitas, kunci, dan properti dokumen. Simpan salinan .cnext untuk menyimpannya."
   },
   "unsavedChanges": {
     "heading": "Simpan perubahan pada gambar ini?",
     "body": "Perubahan akan hilang jika Anda melanjutkan tanpa menyimpan.",
     "save": "Simpan",
     "discard": "Jangan Simpan",
-    "nextRequired": "Pilih berkas .cnext untuk mempertahankan properti dokumen gambar."
+    "nextRequired": "Pilih berkas .cnext untuk mempertahankan properti dokumen gambar.",
+    "nextRequiredForLayers": "Pilih berkas .cnext untuk menyimpan lapisan gambar."
   },
   "workflow": {
     "copy": "Salin komponen",

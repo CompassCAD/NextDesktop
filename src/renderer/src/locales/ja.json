@@ -97,12 +97,15 @@
         "extensionLoading": "プラグインを読み込み中...",
         "noPluginsLoaded": "プラグインが読み込まれていません。Luaファイルを貼り付けて最初のプラグインをインストールしてください。",
         "searchInHierarchy": "ヒエラルキーで検索...",
-        "openPluginsFolder": "プラグインフォルダを開く"
+        "openPluginsFolder": "プラグインフォルダを開く",
+        "appearance": "外観",
+        "geometry": "ジオメトリ"
       },
       "menu": {
         "properties": "プロパティ",
         "hierarchy": "ヒエラルキー",
-        "plugins": "プラグイン"
+        "plugins": "プラグイン",
+        "layers": "レイヤー"
       },
       "general": {
         "active": "アクティブ",
@@ -125,7 +128,11 @@
         "height": "高さ",
         "shapeGroup": "図形グループ",
         "children": "子コンポーネント",
-        "unselected": "選択なし"
+        "unselected": "選択なし",
+        "heightShort": "H",
+        "widthShort": "W",
+        "x": "X",
+        "y": "Y"
       },
       "text": {
         "heading": "ラベルのプロパティ",
@@ -149,6 +156,22 @@
         "url": "画像の URL",
         "selected": "選択した画像",
         "upload": "画像をアップロード"
+      },
+      "layers": {
+        "add": "レイヤーを追加",
+        "newLayer": "新しいレイヤー",
+        "renameHint": "{layer}（ダブルクリックまたは F2 キーで名前を変更）",
+        "reorderHint": "ドラッグしてレイヤーの順序を変更",
+        "removeNamedLayer": "レイヤー {layer} を削除",
+        "removeWithObjects": "レイヤーを削除し、オブジェクトをレイヤー 0 に移動",
+        "name": "レイヤー名",
+        "showLayer": "レイヤー {layer} を表示",
+        "lockLayer": "レイヤー {layer} をロック",
+        "invalidName": "重複しないレイヤー名を入力してください。",
+        "noActiveLayer": "レイヤーを表示してロック解除すると、その上に描画できます。",
+        "layer": "レイヤー",
+        "assignSelection": "選択項目をレイヤーに移動",
+        "mixedLayers": "複数のレイヤー"
       }
     },
     "drawing": {
@@ -283,18 +306,18 @@
     "paperSetup": "用紙とキャンバス",
     "measurements": "単位と縮尺",
     "documentOnly": "このデザインに保存",
-    "name": "Document name",
-    "author": "Author",
-    "project": "Project / drawing number",
-    "revision": "Revision",
-    "description": "Description / notes",
+    "name": "ドキュメント名",
+    "author": "作成者",
+    "project": "プロジェクト / 図面番号",
+    "revision": "改訂",
+    "description": "説明 / メモ",
     "nameHelp": "ドキュメント名はファイル名とは独立しています。デザインを最初に保存するときに推奨名として使用されます。",
     "canvas": "キャンバステンプレート",
     "infinite": "無制限キャンバス",
     "paperCanvas": "用紙テンプレート",
     "canvasHelp": "境界のないキャンバスまたは実際の用紙テンプレートから開始します。用紙と余白は原点を中心としたガイドであり、外側の図形も引き続き編集可能です。",
-    "paper": "Paper size",
-    "custom": "Custom size",
+    "paper": "用紙サイズ",
+    "custom": "カスタムサイズ",
     "orientation": "向き",
     "portrait": "縦",
     "landscape": "横",
@@ -308,7 +331,7 @@
     "printableSize": "余白内の描画範囲",
     "measurementUnit": "ドキュメントの計測単位",
     "measurementPrecision": "小数点以下の桁数",
-    "scale": "Default drawing scale",
+    "scale": "既定の作図縮尺",
     "scalePreset": "縮尺プリセット",
     "chooseScale": "プリセットを選択…",
     "scaleNumerator": "用紙上の単位",
@@ -343,14 +366,16 @@
     "backToTemplates": "テンプレートに戻る",
     "legacyWarningHeading": "形状のみを旧形式の .ccad にエクスポートしますか？",
     "exportOutsidePaperHeading": "はみ出した部分を切り取ってエクスポートしますか？",
-    "exportOutsidePaper": "用紙からはみ出した図面の一部が切り取られます。用紙サイズや図面の縮尺を変更するには「いいえ」を選び、ドキュメントのプロパティで調整してください。"
+    "exportOutsidePaper": "用紙からはみ出した図面の一部が切り取られます。用紙サイズや図面の縮尺を変更するには「いいえ」を選び、ドキュメントのプロパティで調整してください。",
+    "legacyLayersWarning": "この書き出しにはすべてのジオメトリが含まれますが、レイヤーの割り当て、表示状態、ロック、ドキュメントのプロパティは保持されません。保持するには .cnext のコピーを保存してください。"
   },
   "unsavedChanges": {
     "heading": "この図面の変更を保存しますか？",
     "body": "保存せずに続けると、変更内容は失われます。",
     "save": "保存",
     "discard": "保存しない",
-    "nextRequired": "図面のドキュメントのプロパティを保持するには、.cnext ファイルを選択してください。"
+    "nextRequired": "図面のドキュメントのプロパティを保持するには、.cnext ファイルを選択してください。",
+    "nextRequiredForLayers": "図面のレイヤーを保持するには、.cnext ファイルを選択してください。"
   },
   "workflow": {
     "copy": "コンポーネントをコピー",

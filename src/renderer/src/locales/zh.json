@@ -97,12 +97,15 @@
         "extensionLoading": "正在加载插件...",
         "noPluginsLoaded": "未加载任何插件。你可以在此目录中粘贴 Lua 扩展文件来安装第一个插件。",
         "searchInHierarchy": "在层级中搜索...",
-        "openPluginsFolder": "打开插件文件夹"
+        "openPluginsFolder": "打开插件文件夹",
+        "appearance": "外观",
+        "geometry": "几何图形"
       },
       "menu": {
         "properties": "属性",
         "hierarchy": "层级",
-        "plugins": "插件"
+        "plugins": "插件",
+        "layers": "图层"
       },
       "general": {
         "active": "启用",
@@ -125,7 +128,11 @@
         "height": "高度",
         "shapeGroup": "形状组",
         "children": "子组件",
-        "unselected": "未选择任何内容"
+        "unselected": "未选择任何内容",
+        "heightShort": "H",
+        "widthShort": "W",
+        "x": "X",
+        "y": "Y"
       },
       "text": {
         "heading": "标签属性",
@@ -149,6 +156,22 @@
         "url": "图片 URL",
         "selected": "所选图片",
         "upload": "上传图片"
+      },
+      "layers": {
+        "add": "添加图层",
+        "newLayer": "新建图层",
+        "renameHint": "{layer}（双击或按 F2 重命名）",
+        "reorderHint": "拖动以重新排列图层",
+        "removeNamedLayer": "删除图层 {layer}",
+        "removeWithObjects": "删除图层并将其中对象移至图层 0",
+        "name": "图层名称",
+        "showLayer": "显示图层 {layer}",
+        "lockLayer": "锁定图层 {layer}",
+        "invalidName": "请输入唯一的图层名称。",
+        "noActiveLayer": "显示并解锁一个图层后即可在其上绘图。",
+        "layer": "图层",
+        "assignSelection": "将所选内容移至图层",
+        "mixedLayers": "多个图层"
       }
     },
     "drawing": {
@@ -283,18 +306,18 @@
     "paperSetup": "图纸与画布",
     "measurements": "测量与比例",
     "documentOnly": "随此设计保存",
-    "name": "Document name",
-    "author": "Author",
-    "project": "Project / drawing number",
-    "revision": "Revision",
-    "description": "Description / notes",
+    "name": "文档名称",
+    "author": "作者",
+    "project": "项目 / 图纸编号",
+    "revision": "修订版本",
+    "description": "描述 / 备注",
     "nameHelp": "文档名称与文件名独立。在首次保存设计时会作为建议名称。",
     "canvas": "画布模板",
     "infinite": "无限画布",
     "paperCanvas": "图纸模板",
     "canvasHelp": "从无界画布或真实图纸模板开始。图纸和边距是以原点为中心的参考线；其外部的几何图形仍可编辑。",
-    "paper": "Paper size",
-    "custom": "Custom size",
+    "paper": "纸张尺寸",
+    "custom": "自定义尺寸",
     "orientation": "方向",
     "portrait": "纵向",
     "landscape": "横向",
@@ -308,7 +331,7 @@
     "printableSize": "页边距内覆盖范围",
     "measurementUnit": "文档测量单位",
     "measurementPrecision": "小数位数",
-    "scale": "Default drawing scale",
+    "scale": "默认绘图比例",
     "scalePreset": "比例预设",
     "chooseScale": "选择预设…",
     "scaleNumerator": "图纸单位",
@@ -343,14 +366,16 @@
     "backToTemplates": "返回模板",
     "legacyWarningHeading": "仅将几何图形导出为旧版 .ccad 格式吗？",
     "exportOutsidePaperHeading": "裁剪后导出吗？",
-    "exportOutsidePaper": "图纸的一部分超出纸张范围，导出时将被裁剪。选择“否”可在文档属性中调整纸张尺寸或图纸比例。"
+    "exportOutsidePaper": "图纸的一部分超出纸张范围，导出时将被裁剪。选择“否”可在文档属性中调整纸张尺寸或图纸比例。",
+    "legacyLayersWarning": "此导出包含所有几何图形，但会丢弃图层分配、可见性、锁定状态和文档属性。请保存 .cnext 副本以保留这些内容。"
   },
   "unsavedChanges": {
     "heading": "要保存对此图纸的更改吗？",
     "body": "如果继续而不保存，更改将会丢失。",
     "save": "保存",
     "discard": "不保存",
-    "nextRequired": "请选择 .cnext 文件以保留图纸的文档属性。"
+    "nextRequired": "请选择 .cnext 文件以保留图纸的文档属性。",
+    "nextRequiredForLayers": "请选择 .cnext 文件以保留图纸图层。"
   },
   "workflow": {
     "copy": "复制组件",

@@ -97,12 +97,15 @@
         "extensionLoading": "Chargement des extensions...",
         "noPluginsLoaded": "Aucun extension chargée. Installez votre première extension Lua en collant votre fichier Lua dans ce dossier.",
         "searchInHierarchy": "Rechercher dans la hiérarchie...",
-        "openPluginsFolder": "Ouvrir le dossier des extensions"
+        "openPluginsFolder": "Ouvrir le dossier des extensions",
+        "appearance": "Apparence",
+        "geometry": "Géométrie"
       },
       "menu": {
         "properties": "Propriétés",
         "hierarchy": "Hiérarchie",
-        "plugins": "Extensions"
+        "plugins": "Extensions",
+        "layers": "Calques"
       },
       "general": {
         "active": "Actif",
@@ -125,7 +128,11 @@
         "height": "Hauteur",
         "shapeGroup": "Groupe de formes",
         "children": "Composants enfants",
-        "unselected": "Aucune sélection"
+        "unselected": "Aucune sélection",
+        "heightShort": "H",
+        "widthShort": "L",
+        "x": "X",
+        "y": "Y"
       },
       "text": {
         "heading": "Propriétés du texte",
@@ -149,6 +156,22 @@
         "url": "URL de l’image",
         "selected": "Image sélectionnée",
         "upload": "Importer une image"
+      },
+      "layers": {
+        "add": "Ajouter un calque",
+        "newLayer": "Nouveau calque",
+        "renameHint": "{layer} (double-cliquez ou appuyez sur F2 pour renommer)",
+        "reorderHint": "Faites glisser pour réorganiser les calques",
+        "removeNamedLayer": "Supprimer le calque {layer}",
+        "removeWithObjects": "Supprimer le calque et déplacer ses objets vers le calque 0",
+        "name": "Nom du calque",
+        "showLayer": "Afficher le calque {layer}",
+        "lockLayer": "Verrouiller le calque {layer}",
+        "invalidName": "Saisissez un nom de calque unique.",
+        "noActiveLayer": "Affichez et déverrouillez un calque pour y dessiner.",
+        "layer": "Calque",
+        "assignSelection": "Déplacer la sélection vers le calque",
+        "mixedLayers": "Plusieurs calques"
       }
     },
     "drawing": {
@@ -283,18 +306,18 @@
     "paperSetup": "Papier et zone de dessin",
     "measurements": "Mesures et échelle",
     "documentOnly": "Enregistré avec ce dessin",
-    "name": "Document name",
-    "author": "Author",
-    "project": "Project / drawing number",
-    "revision": "Revision",
+    "name": "Nom du document",
+    "author": "Auteur",
+    "project": "Projet / numéro de dessin",
+    "revision": "Révision",
     "description": "Description / notes",
     "nameHelp": "Le nom du document est indépendant du nom de fichier. Il est suggéré lors du premier enregistrement du dessin.",
     "canvas": "Modèle de zone de dessin",
     "infinite": "Zone de dessin infinie",
     "paperCanvas": "Modèle de papier",
     "canvasHelp": "Commencez avec une zone de dessin sans limites ou un modèle de papier réel. Le papier et les marges sont des guides centrés sur l'origine ; la géométrie à l'extérieur reste modifiable.",
-    "paper": "Paper size",
-    "custom": "Custom size",
+    "paper": "Format du papier",
+    "custom": "Format personnalisé",
     "orientation": "Orientation",
     "portrait": "Portrait",
     "landscape": "Paysage",
@@ -308,7 +331,7 @@
     "printableSize": "Étendue dans les marges",
     "measurementUnit": "Unité de mesure du document",
     "measurementPrecision": "Décimales",
-    "scale": "Default drawing scale",
+    "scale": "Échelle de dessin par défaut",
     "scalePreset": "Échelle prédéfinie",
     "chooseScale": "Choisir une échelle…",
     "scaleNumerator": "Unités sur papier",
@@ -343,14 +366,16 @@
     "backToTemplates": "Retour aux modèles",
     "legacyWarningHeading": "Exporter uniquement la géométrie au format .ccad ancien ?",
     "exportOutsidePaperHeading": "Exporter en rognant le dessin ?",
-    "exportOutsidePaper": "Une partie du dessin dépasse de la feuille et sera rognée. Choisissez Non pour ajuster le format du papier ou l’échelle du dessin dans les propriétés du document."
+    "exportOutsidePaper": "Une partie du dessin dépasse de la feuille et sera rognée. Choisissez Non pour ajuster le format du papier ou l’échelle du dessin dans les propriétés du document.",
+    "legacyLayersWarning": "Cet export inclut toute la géométrie, mais supprime les affectations de calques, leur visibilité, leurs verrous et les propriétés du document. Enregistrez une copie .cnext pour les conserver."
   },
   "unsavedChanges": {
     "heading": "Enregistrer les modifications de ce dessin ?",
     "body": "Vos modifications seront perdues si vous continuez sans enregistrer.",
     "save": "Enregistrer",
     "discard": "Ne pas enregistrer",
-    "nextRequired": "Choisissez un fichier .cnext pour conserver les propriétés du document."
+    "nextRequired": "Choisissez un fichier .cnext pour conserver les propriétés du document.",
+    "nextRequiredForLayers": "Choisissez un fichier .cnext pour conserver les calques du dessin."
   },
   "workflow": {
     "copy": "Copier les composants",

@@ -9,26 +9,29 @@ import SelectionLayerPicker from './SelectionLayerPicker'
 import inspector from '../style/index.module.css'
 import styles from '../style/layers.module.css'
 
+import ShowIcon from '../assets/icons/show.svg'
+import HideIcon from '../assets/icons/hide.svg'
+
+import LockedIcon from '../assets/icons/lock.svg'
+import UnlockedIcon from '../assets/icons/unlock.svg'
+
 const t = (key: keyof typeof en.editor.inspector.layers): string => getLocaleKey(`editor.inspector.layers.${key}`)
 type DropSide = 'before' | 'after'
 
 function VisibilityIcon({ visible }: { visible: boolean }): React.JSX.Element {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
-    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    {visible ? <>
-      <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
-      <circle cx="12" cy="12" r="2.5" />
-    </> : <path d="M3 3l18 18M10.5 6.1c.5-.1 1-.1 1.5-.1 6.4 0 10 6 10 6a17 17 0 0 1-3 3.3M6.1 7.9A17 17 0 0 0 2 12s3.6 6 10 6c1.4 0 2.7-.3 3.9-.8" />}
-  </svg>
+  return (
+    <>
+      {visible ? <img src={ShowIcon} /> : <img src={HideIcon} />}
+    </>
+  )
 }
 
 function LockIcon({ locked }: { locked: boolean }): React.JSX.Element {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
-    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="5" y="10" width="14" height="10" rx="2" />
-    <path d={locked ? 'M8 10V7a4 4 0 0 1 8 0v3' : 'M8 10V7a4 4 0 0 1 7.5-2'} />
-    <path d="M12 14v2" />
-  </svg>
+  return (
+    <>
+      {locked ? <img src={LockedIcon} /> : <img src={UnlockedIcon} />}
+    </>
+  )
 }
 
 export default function LayersPanel({ renderer, layers, selection }: {

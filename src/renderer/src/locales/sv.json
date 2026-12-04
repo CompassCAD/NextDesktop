@@ -97,12 +97,15 @@
         "extensionLoading": "Laddar plugins...",
         "noPluginsLoaded": "Inga plugins är laddade. Installera din första plugin med Lua genom att klistra in din Lua-tilläggsfil i den här katalogen.",
         "searchInHierarchy": "Sök i hierarkin...",
-        "openPluginsFolder": "Öppna Plugins Mapp"
+        "openPluginsFolder": "Öppna Plugins Mapp",
+        "appearance": "Utseende",
+        "geometry": "Geometri"
       },
       "menu": {
         "properties": "Egenskaper",
         "hierarchy": "Hierarki",
-        "plugins": "Plugins"
+        "plugins": "Plugins",
+        "layers": "Lager"
       },
       "general": {
         "active": "Aktiv",
@@ -125,7 +128,11 @@
         "height": "Höjd",
         "shapeGroup": "Formgrupp",
         "children": "Underkomponenter",
-        "unselected": "Inget markerat"
+        "unselected": "Inget markerat",
+        "heightShort": "H",
+        "widthShort": "B",
+        "x": "X",
+        "y": "Y"
       },
       "text": {
         "heading": "Egenskaper för etikett",
@@ -149,6 +156,22 @@
         "url": "Bild-URL",
         "selected": "Vald bild",
         "upload": "Ladda upp bild"
+      },
+      "layers": {
+        "add": "Lägg till lager",
+        "newLayer": "Nytt lager",
+        "renameHint": "{layer} (dubbelklicka eller tryck på F2 för att byta namn)",
+        "reorderHint": "Dra för att ändra ordning på lager",
+        "removeNamedLayer": "Ta bort lagret {layer}",
+        "removeWithObjects": "Ta bort lagret och flytta dess objekt till lager 0",
+        "name": "Lagernamn",
+        "showLayer": "Visa lagret {layer}",
+        "lockLayer": "Lås lagret {layer}",
+        "invalidName": "Ange ett unikt lagernamn.",
+        "noActiveLayer": "Visa och lås upp ett lager för att rita på det.",
+        "layer": "Lager",
+        "assignSelection": "Flytta markeringen till lager",
+        "mixedLayers": "Flera lager"
       }
     },
     "drawing": {
@@ -283,18 +306,18 @@
     "paperSetup": "Papper och rityta",
     "measurements": "Mått och skala",
     "documentOnly": "Sparas med denna ritning",
-    "name": "Document name",
-    "author": "Author",
-    "project": "Project / drawing number",
+    "name": "Dokumentnamn",
+    "author": "Författare",
+    "project": "Projekt / ritningsnummer",
     "revision": "Revision",
-    "description": "Description / notes",
+    "description": "Beskrivning / anteckningar",
     "nameHelp": "Dokumentnamnet är oberoende av filnamnet. Det föreslås när ritningen sparas för första gången.",
     "canvas": "Ritytemall",
     "infinite": "Oändlig rityta",
     "paperCanvas": "Pappersmall",
     "canvasHelp": "Börja med en obegränsad rityta eller en verklig pappersmall. Papper och marginaler är stödlinjer centrerade kring origo; geometri utanför dem förblir redigerbar.",
-    "paper": "Paper size",
-    "custom": "Custom size",
+    "paper": "Pappersstorlek",
+    "custom": "Anpassad storlek",
     "orientation": "Orientering",
     "portrait": "Stående",
     "landscape": "Liggande",
@@ -308,7 +331,7 @@
     "printableSize": "Täckning innanför marginaler",
     "measurementUnit": "Dokumentets måttenhet",
     "measurementPrecision": "Decimaler",
-    "scale": "Default drawing scale",
+    "scale": "Standardskala för ritning",
     "scalePreset": "Förinställd skala",
     "chooseScale": "Välj en förinställning…",
     "scaleNumerator": "Pappersenheter",
@@ -343,14 +366,16 @@
     "backToTemplates": "Tillbaka till mallar",
     "legacyWarningHeading": "Exportera endast geometrin till det äldre .ccad-formatet?",
     "exportOutsidePaperHeading": "Exportera med beskärning?",
-    "exportOutsidePaper": "En del av ritningen ligger utanför papperet och beskärs. Välj Nej för att ändra pappersformatet eller ritningens skala i Dokumentegenskaper."
+    "exportOutsidePaper": "En del av ritningen ligger utanför papperet och beskärs. Välj Nej för att ändra pappersformatet eller ritningens skala i Dokumentegenskaper.",
+    "legacyLayersWarning": "Den här exporten innehåller all geometri men tar bort lagertilldelningar, synlighet, lås och dokumentegenskaper. Spara en .cnext-kopia för att bevara dem."
   },
   "unsavedChanges": {
     "heading": "Spara ändringarna i den här ritningen?",
     "body": "Dina ändringar går förlorade om du fortsätter utan att spara.",
     "save": "Spara",
     "discard": "Spara inte",
-    "nextRequired": "Välj en .cnext-fil för att bevara ritningens dokumentegenskaper."
+    "nextRequired": "Välj en .cnext-fil för att bevara ritningens dokumentegenskaper.",
+    "nextRequiredForLayers": "Välj en .cnext-fil för att bevara ritningens lager."
   },
   "workflow": {
     "copy": "Kopiera komponenter",
