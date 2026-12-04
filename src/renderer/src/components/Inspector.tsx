@@ -462,7 +462,6 @@ export default function Inspector(): React.ReactElement {
             </div>
           ) : (
             <div className={styles['inspector-dynamic-form']}>
-              {selectionLayerPicker}
               {/* Active */}
               <div className={styles['input-container']}>
                 <label>{getLocaleKey('editor.inspector.general.active')}</label>
@@ -530,6 +529,8 @@ export default function Inspector(): React.ReactElement {
                   onChange={(v) => handleComponentChange('opacity', v)}
                 />
               </div>
+
+              {selectionLayerPicker}
 
               {/* Position: Point, Label, Picture, Shape */}
               {(component instanceof Point ||
