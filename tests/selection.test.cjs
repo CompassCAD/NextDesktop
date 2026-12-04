@@ -139,6 +139,44 @@ test('named layers handle drawing, selection, visibility and undoable removal', 
   assert.equal(logic.layers.items.length, 1);
   assert.deepEqual(Array.from(logic.components, component => component.x2), [10, 20]);
 });
+test('reordering named layers changes paint and hit order without changing membership', () => {
+  const r = renderer([new C.Line(0, 0, 10, 0), new C.Line(0, 0, 10, 0)]);
+  const logic = r.logicDisplay;
+  logic.layers = defaultDrawingLayers();
+  r.addDrawingLayer('Notes');
+  const id = logic.layers.activeId;
+  r.setSelection([0]);
+  r.moveSelectionToDrawingLayer(id);
+  const bbox = { minX: 0, maxX: 10, minY: 0, maxY: 0 };
+  const paint = (expected) => {
+    const [a, b] = logic.components;
+    r._componentIndexes = new Map([[a, 0], [b, 1]]);
+    r._isQuadtreeDirty = false;
+    r._quadtree = { query: () => [{ item: a, bbox }, { item: b, bbox }] };
+    r.snapTolerance = 1;
+    r.isComponentInCamera = () => true;
+    const painted = [];
+    r.drawComponent = c => painted.push(logic.components.indexOf(c));
+    r.flushBatchedPaths = () => painted.push('flush');
+    r.drawAllComponents(logic.components, 0, 0, true);
+    assert.deepEqual(painted, [expected[0], 'flush', expected[1]]);
+    assert.equal(r.findIntersectionWith(0, 0), expected[1]);
+    assert.deepEqual(Array.from(logic.componentsInPaintOrder(), c => logic.components.indexOf(c)), expected);
+  };
+  paint([1, 0]);
+  r.reorderDrawingLayer(id, 0);
+  paint([0, 1]);
+  assert.equal(logic.layers.activeId, id);
+  assert.equal(logic.components[0].layerId, id);
+  assert.deepEqual(Array.from(r.getSelection()), [0]);
+  const historyLength = r.undoStack.length;
+  r.reorderDrawingLayer(id, 1);
+  assert.equal(r.undoStack.length, historyLength);
+  r.undo();
+  paint([1, 0]);
+  r.redo();
+  paint([0, 1]);
+});
 test('Shift-click toggles whole groups and box selection contains objects',()=>{
   const r=renderer([new C.Line(0,0,10,0),new C.Line(0,10,10,10)]);
   r.getCursorXRaw=()=>50; r.getCursorYRaw=()=>50; r.findIntersectionWith=()=>0;

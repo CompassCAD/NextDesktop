@@ -358,6 +358,39 @@
 .inspector-bottom button:hover, .inspector-bottom button.active {
     background-color: var(--secondary);
 }
+@container (max-width: 370px) {
+  .inspector-bottom-with-layers {
+    gap: 4px;
+  }
+  .inspector-bottom-with-layers button {
+    box-sizing: border-box;
+    flex: 0 0 32px;
+    min-width: 0;
+    overflow: hidden;
+    column-gap: 0;
+    padding-inline: 7px;
+    transition:
+      flex-grow 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+      column-gap 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .inspector-bottom-with-layers button.active {
+    flex-grow: 1;
+    column-gap: 5px;
+  }
+  .inspector-bottom-with-layers button img {
+    flex: none;
+  }
+  .inspector-bottom-with-layers button span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .inspector-bottom-with-layers button {
+      transition: none;
+    }
+  }
+}
 /* Don't change/uncomment, this is ugly styling */
 /* @container (max-width: 370px) {
   .inspector-bottom-with-layers button {
@@ -1093,6 +1126,7 @@ button.componentlist-selector {
   color: inherit;
   font: inherit;
   text-align: left;
+  font-size: 10pt;
   border: 0;
 }
 button.componentlist-selector[data-layer-drop="before"] {

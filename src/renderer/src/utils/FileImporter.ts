@@ -182,7 +182,7 @@ export const saveFile = async (
     }
     window.api.writeFile(
       targetPath,
-      encodeDocument(logic.components, properties, next, logic.layers)
+      encodeDocument(next ? logic.components : logic.componentsInPaintOrder(), properties, next, logic.layers)
     )
     if (next && !renderer.documentProperties) renderer.setDocumentProperties(properties)
     if (next && !logic.layers) {

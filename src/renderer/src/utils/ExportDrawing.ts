@@ -10,7 +10,7 @@ export async function exportDrawing(renderer: GraphicsRenderer, format: 'svg' | 
   try {
     // Snapshot before awaiting fonts, pictures or the save dialog. Never mutate the drawing.
     const logic = renderer.logicDisplay
-    const components = structuredClone(logic?.components.filter(component => logic.isVisible(component)) ?? [])
+    const components = structuredClone(logic?.componentsInPaintOrder(logic.components.filter(component => logic.isVisible(component))) ?? [])
     const properties = structuredClone(renderer.documentProperties ?? {
       ...defaultDocumentProperties(), measurementUnit: resolveUnit(renderer.unitMeasure),
       measurementPrecision: renderer.measurementPrecision

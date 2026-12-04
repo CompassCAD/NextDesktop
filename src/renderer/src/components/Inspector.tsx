@@ -46,6 +46,7 @@ import { Vector2 } from '@renderer/engine/Engine'
 import ImagePicker from './ImagePicker'
 import HierarchyContextMenu from './HierarchyContextMenu'
 import LayersPanel from './LayersPanel'
+import SelectionLayerPicker from './SelectionLayerPicker'
 import { selectHierarchyIndexes } from '../engine/Selection'
 
 enum InspectorState {
@@ -108,7 +109,13 @@ export default function Inspector(): React.ReactElement {
     const rows: { groupId?: string; name?: string; members: { comp: Component; originalIndex: number }[] }[] = []
     const groups = new Map<string, (typeof rows)[number]>()
     // The hierarchy shows components in reverse paint order.
-    for (let originalIndex = componentArray.length - 1; originalIndex >= 0; originalIndex--) {
+    const indexes = componentArray.map((_, index) => index).reverse()
+    const logic = renderer?.logicDisplay
+    if (logic && (layers?.items.length ?? 0) > 1) {
+      indexes.sort((a, b) => logic.getLayerPaintIndex(componentArray[b].layerId) -
+        logic.getLayerPaintIndex(componentArray[a].layerId))
+    }
+    for (const originalIndex of indexes) {
       const comp = componentArray[originalIndex]
       const member = { comp, originalIndex }
       if (!comp.groupId) rows.push({ members: [member] })
@@ -134,7 +141,7 @@ export default function Inspector(): React.ReactElement {
       }
     }
     return rows
-  }, [componentArray])
+  }, [componentArray, layers, renderer])
   const query = hierarchySearch.toLowerCase()
   const hierarchy = hierarchyRows.filter(row => row.members.some(({ comp }) => comp.name.toLowerCase().includes(query)) ||
     (row.groupId && (row.name ?? '').toLowerCase().includes(query)))
@@ -143,6 +150,8 @@ export default function Inspector(): React.ReactElement {
     ? hierarchyRows.find(row => row.groupId === selectedGroupId)
     : undefined
   const selectionBounds = selection.length ? renderer?.getSelectionBounds() : null
+  const selectionLayerPicker = renderer && layers && <SelectionLayerPicker
+    renderer={renderer} layers={layers} selection={selection} compact />
 
   const visibleRows = hierarchy.flatMap(row => {
     const children = row.members.map(item => ({ key: 'component:' + item.originalIndex, indexes: [item.originalIndex] }))
@@ -162,6 +171,7 @@ export default function Inspector(): React.ReactElement {
       const drag = layerDrag.current
       if (!canDrag || !drag || drag.components !== renderer.logicDisplay?.components ||
         drag.parentGroup !== parentGroup || indexes.some(i => drag.indexes.includes(i))) return null
+      if (layers && [...drag.indexes, ...indexes].some(i => componentArray[i].layerId !== componentArray[index].layerId)) return null
       const bounds = event.currentTarget.getBoundingClientRect()
       return event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after'
     }
@@ -406,6 +416,7 @@ export default function Inspector(): React.ReactElement {
           (selection.length > 1 ? (
             <div className={styles['inspector-dynamic-form']}>
               <h3>{selectedGroup?.name ?? `${getLocaleKey('editor.inspector.general.selection')} · ${selection.length}`}</h3>
+              {selectionLayerPicker}
               {selectionBounds && <div className={styles['input-group-row']}>
                 <label>{getLocaleKey('editor.inspector.general.position')}</label>
                 <div>
@@ -451,6 +462,7 @@ export default function Inspector(): React.ReactElement {
             </div>
           ) : (
             <div className={styles['inspector-dynamic-form']}>
+              {selectionLayerPicker}
               {/* Active */}
               <div className={styles['input-container']}>
                 <label>{getLocaleKey('editor.inspector.general.active')}</label>
@@ -844,6 +856,7 @@ export default function Inspector(): React.ReactElement {
       <div className={`${styles['inspector-bottom']} ${layers ? styles['inspector-bottom-with-layers'] : ''}`}>
         <button
           title={getLocaleKey('editor.inspector.menu.properties')}
+          aria-label={getLocaleKey('editor.inspector.menu.properties')}
           className={inspectorState === InspectorState.Properties ? styles['active'] : ''}
           onClick={() => setInspectorState(InspectorState.Properties)}
         >
@@ -852,6 +865,7 @@ export default function Inspector(): React.ReactElement {
         </button>
         <button
           title={getLocaleKey('editor.inspector.menu.hierarchy')}
+          aria-label={getLocaleKey('editor.inspector.menu.hierarchy')}
           className={inspectorState === InspectorState.Hierarchy ? styles['active'] : ''}
           onClick={() => setInspectorState(InspectorState.Hierarchy)}
         >
@@ -860,6 +874,7 @@ export default function Inspector(): React.ReactElement {
         </button>
         {layers && <button
           title={getLocaleKey('editor.inspector.menu.layers')}
+          aria-label={getLocaleKey('editor.inspector.menu.layers')}
           className={inspectorState === InspectorState.Layers ? styles.active : ''}
           onClick={() => setInspectorState(InspectorState.Layers)}
         >
@@ -868,6 +883,7 @@ export default function Inspector(): React.ReactElement {
         </button>}
         <button
           title={getLocaleKey('editor.inspector.menu.plugins')}
+          aria-label={getLocaleKey('editor.inspector.menu.plugins')}
           className={inspectorState === InspectorState.Plugins ? styles['active'] : ''}
           onClick={() => setInspectorState(InspectorState.Plugins)}
         >

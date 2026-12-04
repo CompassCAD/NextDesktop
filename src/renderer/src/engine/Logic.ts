@@ -43,17 +43,28 @@ export function isComponentList(value: unknown): value is Component[] {
 export class LogicDisplay {
     components: Array<Component>;
     private layerState: DrawingLayers | null = null
-    private layersById = new Map<string, DrawingLayer>()
+    private layersById = new Map<string, { layer: DrawingLayer; index: number }>()
 
     get layers(): DrawingLayers | null { return this.layerState }
 
     set layers(value: DrawingLayers | null) {
         this.layerState = value
-        this.layersById = new Map(value?.items.map(layer => [layer.id, layer]))
+        this.layersById = new Map(value?.items.map((layer, index) => [layer.id, { layer, index }]))
     }
 
     getLayer(id = defaultLayerId): DrawingLayer | undefined {
-        return this.layersById.get(id)
+        return this.layersById.get(id)?.layer
+    }
+
+    getLayerPaintIndex(id = defaultLayerId): number {
+        return this.layersById.get(id)?.index ?? this.layersById.get(defaultLayerId)?.index ?? 0
+    }
+
+    componentsInPaintOrder(components = this.components): Component[] {
+        const ordered = [...components]
+        if ((this.layers?.items.length ?? 0) > 1)
+            ordered.sort((a, b) => this.getLayerPaintIndex(a.layerId) - this.getLayerPaintIndex(b.layerId))
+        return ordered
     }
 
     isVisible(component: Component): boolean {

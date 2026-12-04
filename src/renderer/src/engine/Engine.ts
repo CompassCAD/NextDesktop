@@ -164,6 +164,20 @@ export class GraphicsRenderer {
     this.applyDrawingLayers({ ...layers, activeId: id })
   }
 
+  reorderDrawingLayer(id: string, boundary: number): void {
+    const layers = this.logicDisplay?.layers
+    if (!layers || !this.canManageDrawingLayers || !Number.isInteger(boundary) ||
+      boundary < 0 || boundary > layers.items.length) return
+    const from = layers.items.findIndex(layer => layer.id === id)
+    if (from < 0) return
+    const destination = boundary > from ? boundary - 1 : boundary
+    if (from === destination) return
+    const items = [...layers.items]
+    const [moved] = items.splice(from, 1)
+    items.splice(destination, 0, moved)
+    this.applyDrawingLayers({ ...layers, items })
+  }
+
   removeDrawingLayer(id: string): void {
     const logic = this.logicDisplay
     const layer = logic?.getLayer(id)
@@ -1822,18 +1836,27 @@ export class GraphicsRenderer {
     useSpatialIndex: boolean = false
   ) {
     if (useSpatialIndex) {
+      const logic = this.logicDisplay
+      if (!logic) return
       if (this._isQuadtreeDirty || !this._quadtree) this.rebuildQuadtree(components)
       const viewport = this.getCameraWorldBounds()
       const candidates = this._quadtree
         ? this._quadtree.query(viewport)
         : components.map((c) => ({ item: c, bbox: this.getComponentBoundaryBox(c) }))
-      if (this._quadtree) {
-        candidates.sort((a, b) => this._componentIndexes.get(a.item)! - this._componentIndexes.get(b.item)!)
-      }
+      const layered = (logic.layers?.items.length ?? 0) > 1
+      if (this._quadtree || layered) candidates.sort((a, b) =>
+        (layered ? logic.getLayerPaintIndex(a.item.layerId) - logic.getLayerPaintIndex(b.item.layerId) : 0) ||
+        (this._componentIndexes.get(a.item) ?? 0) - (this._componentIndexes.get(b.item) ?? 0))
+      let paintedLayer = -1
       for (const { item: component, bbox } of candidates) {
-        if (!this.logicDisplay?.isVisible(component)) continue
+        if (!logic.isVisible(component)) continue
         if (!this.isComponentInCamera(bbox)) continue
         if (this.getScreenFootprintPx(component, bbox) < GraphicsRenderer.MIN_VISIBLE_PX) continue
+        if (layered) {
+          const layer = logic.getLayerPaintIndex(component.layerId)
+          if (paintedLayer >= 0 && paintedLayer !== layer) this.flushBatchedPaths()
+          paintedLayer = layer
+        }
         this.drawComponent(component, moveByX, moveByY)
       }
       return
@@ -3265,7 +3288,10 @@ export class GraphicsRenderer {
         end: 3
       }
 
-      return (pointTypePriority[a.pointType] || 0) - (pointTypePriority[b.pointType] || 0) || b.index - a.index
+      const logic = this.logicDisplay!
+      return (pointTypePriority[a.pointType] || 0) - (pointTypePriority[b.pointType] || 0) ||
+        logic.getLayerPaintIndex(logic.components[b.index].layerId) - logic.getLayerPaintIndex(logic.components[a.index].layerId) ||
+        b.index - a.index
     })
 
     // Return the index of the highest priority intersection
