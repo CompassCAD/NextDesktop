@@ -1,4 +1,4 @@
-export { convertDxfToCompassCad } from './DxfToCCAD'
+export { convertDxfToCompassCad, convertDxfToDrawing } from './DxfToCCAD'
 export type { DxfToCompassCadOptions, CompassComponentJSON } from './DxfToCCAD'
 export { parseDxf, tokenizeDxf } from './DxfParser'
 export type { DxfDocument, DxfEntity, DxfLayer, DxfPair } from './DxfParser'

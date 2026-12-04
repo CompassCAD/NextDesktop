@@ -792,7 +792,8 @@ export class LuaPluginHost {
       }
 
       try {
-        r.logicDisplay.addComponent(component)
+        if (!r.logicDisplay.addComponent(component))
+          throw new Error('Show and unlock a drawing layer before adding components.')
         r.saveState()
       } catch (e) {
         lauxlib.luaL_error(

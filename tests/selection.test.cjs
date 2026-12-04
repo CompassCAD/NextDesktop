@@ -15,13 +15,14 @@ function load(name) {
   if(cache.has(name)) return cache.get(name);
   const exports={}; cache.set(name,exports);
   const code=ts.transpileModule(fs.readFileSync(path.join('src/renderer/src/engine',name+'.ts'),'utf8').replace(/(undo|redo) = \(\): void => \{/g, '$1(): void {'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  vm.runInNewContext(code,{exports,require:id=>['./Component','./Logic','./Selection'].includes(id)?load(id.slice(2)):id.endsWith('.svg')?{default:id}:{},performance,console,crypto:require('node:crypto').webcrypto,structuredClone,window},{filename:name});
+  vm.runInNewContext(code,{exports,require:id=>['./Component','./Logic','./Selection','./DrawingLayers'].includes(id)?load(id.slice(2)):id.endsWith('.svg')?{default:id}:{},performance,console,crypto:require('node:crypto').webcrypto,structuredClone,window},{filename:name});
   return exports;
 }
 const C=load('Component');
 const {LogicDisplay}=load('Logic');
 const {transformComponent,expandGroups}=load('Selection');
 const {GraphicsRenderer}=load('Engine');
+const {defaultDrawingLayers}=load('DrawingLayers');
 function renderer(components) {
   const r=Object.create(GraphicsRenderer.prototype);
   Object.assign(r,{logicDisplay:new LogicDisplay(),selectedComponents:[],selectedComponent:null,temporarySelectedComponent:null,undoStack:[],redoStack:[],maximumStack:50,readonly:false,selectionGesture:null,dragHandle:null,_componentIndexes:new Map(),modes:{Select:1,Navigate:2},mode:1,mouseAction:{Down:1,Move:2,Up:3},zoom:1,displayRef:{style:{},focus(){}},temporaryPoints:[],temporaryVectors:[]});
@@ -101,6 +102,42 @@ test('spatially culled drawing uses layer order and equivalent hits prefer the f
   assert.deepEqual(drawn, [back, front]);
   r._quadtree.query = () => [{ item: back, bbox }, { item: front, bbox }];
   assert.equal(r.findIntersectionWith(0, 0), 1);
+});
+test('named layers handle drawing, selection, visibility and undoable removal', () => {
+  const r = renderer([new C.Line(0, 0, 10, 0)]);
+  const logic = r.logicDisplay;
+  assert.equal(r.addDrawingLayer('Details'), false);
+  logic.layers = defaultDrawingLayers();
+  assert.equal(r.addDrawingLayer('Details'), true);
+  const id = logic.layers.activeId;
+  assert.equal(r.addDrawingLayer(' details '), false);
+  const detail = new C.Line(0, 10, 20, 10);
+  assert.equal(logic.addComponent(detail), true);
+  assert.equal(detail.layerId, id);
+  r.saveState();
+
+  r.setSelection([0]);
+  r.moveSelectionToDrawingLayer(id);
+  assert.equal(logic.components[0].layerId, id);
+  r.updateDrawingLayer(id, { locked: true });
+  assert.equal(logic.layers.activeId, '0');
+  assert.equal(logic.isVisible(detail), true);
+  assert.equal(r.getSelection().length, 0);
+  r.setSelection([0, 1]);
+  r.deleteSelection();
+  assert.equal(logic.components.length, 2);
+
+  r.updateDrawingLayer(id, { locked: false, visible: false });
+  assert.equal(logic.isVisible(detail), false);
+  r.removeDrawingLayer(id);
+  assert.equal(logic.layers.items.length, 1);
+  assert.ok(logic.components.every(component => component.layerId === undefined));
+  r.undo();
+  assert.ok(logic.components.every(component => component.layerId === id));
+  assert.equal(logic.getLayer(id).visible, false);
+  r.redo();
+  assert.equal(logic.layers.items.length, 1);
+  assert.deepEqual(Array.from(logic.components, component => component.x2), [10, 20]);
 });
 test('Shift-click toggles whole groups and box selection contains objects',()=>{
   const r=renderer([new C.Line(0,0,10,0),new C.Line(0,10,10,10)]);

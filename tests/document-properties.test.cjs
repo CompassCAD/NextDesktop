@@ -43,6 +43,7 @@ const {
 } = model
 const { Line } = load('src/renderer/src/engine/Component.ts')
 const { LogicDisplay } = load('src/renderer/src/engine/Logic.ts')
+const { defaultDrawingLayers } = load('src/renderer/src/engine/DrawingLayers.ts')
 
 test('Next round trip preserves document metadata and centimetre geometry; legacy stays an array', () => {
   const p = {
@@ -60,6 +61,36 @@ test('Next round trip preserves document metadata and centimetre geometry; legac
   assert.equal(result.components[0].x2, 100)
   assert.equal(encodeDocument(geometry, p, false), JSON.stringify(geometry))
   assert.equal(decodeDocument(encodeDocument(geometry, p, false), false).properties, null)
+})
+
+test('CNEXT preserves layer-only edits and memberships, and legacy export strips memberships', async () => {
+  const f = fixture()
+  await f.file.openFileAndParse(f.renderer)
+  const { logicDisplay: logic } = f.renderer
+  logic.layers = {
+    items: [...logic.layers.items, { id: 'notes', name: 'Notes', visible: false, locked: true }],
+    activeId: '0'
+  }
+  f.state.answer = 'cancel'
+  assert.equal(await f.file.confirmDrawingDeparture(f.renderer), false)
+  logic.components[0].layerId = 'notes'
+  assert.equal(await f.file.saveFile(f.renderer), true)
+  const next = decodeDocument(f.calls.writes[0].data, true)
+  assert.equal(next.layers.items[1].locked, true)
+  assert.equal(next.layers.items[1].visible, false)
+  assert.equal(next.components[0].layerId, 'notes')
+  f.state.content = f.calls.writes[0].data
+  await f.file.openFileAndParse(f.renderer)
+  assert.equal(logic.isVisible(logic.components[0]), false)
+  assert.equal(logic.getLayer('notes').name, 'Notes')
+
+  f.state.answer = 'yes'
+  f.state.path = 'drawing.ccad'
+  assert.equal(await f.file.saveFile(f.renderer, { forceSaveDialog: true }), false)
+  const legacy = decodeDocument(f.calls.writes[1].data, false)
+  assert.equal(legacy.layers, null)
+  assert.equal(legacy.components[0].layerId, undefined)
+  assert.equal(legacy.components[0].x2, 100)
 })
 
 test('paper orientation, margins, reduction and enlargement have physical units', () => {
@@ -123,11 +154,11 @@ function fixture() {
       '../engine/Logic': { LogicDisplay },
       '../locales/Locale': { getLocaleKey: (key) => key },
       './dxfparse': {
-        convertDxfToCompassCad: (source, options) => {
+        convertDxfToDrawing: ({ source }, options) => {
           calls.dxf = { source, options }
-          return [new Line(0, 0, 10, 10)]
+          return { components: [new Line(0, 0, 10, 10)], layers: defaultDrawingLayers() }
         },
-        parseDxf: () => ({ layers: new Map(), entities: [], insUnits: null })
+        parseDxf: (source) => ({ source, layers: new Map(), entities: [], insUnits: null })
       },
       '../components/Toast': { toast: (message) => calls.messages.push(message) },
       '../components/GenericPrompt': {
@@ -165,12 +196,14 @@ test('open Next then legacy resets per-document properties and history', async (
   const f = fixture()
   await f.file.openFileAndParse(f.renderer)
   assert.equal(f.renderer.documentProperties.measurementUnit, 'mm')
+  assert.equal(f.renderer.logicDisplay.layers.activeId, '0')
   assert.equal(f.renderer.undoStack.length, 1)
   assert.equal(f.renderer.redoStack.length, 0)
   f.state.path = 'OLD.CCAD'
   f.state.content = JSON.stringify([new Line(1, 2, 3, 4)])
   await f.file.openFileAndParse(f.renderer)
   assert.equal(f.renderer.documentProperties, null)
+  assert.equal(f.renderer.logicDisplay.layers, null)
   assert.equal(f.renderer.logicDisplay.components[0].x2, 3)
   assert.equal(f.calls.prompts, 1)
 })
@@ -642,4 +675,33 @@ test('DXF import prompts for options and applies them, or aborts when cancelled'
   const original = f.renderer.logicDisplay.components
   await f.file.openFileAndParse(f.renderer)
   assert.equal(f.renderer.logicDisplay.components, original)
+})
+
+test('DXF layers retain flags, active layer, empty layers and case-insensitive membership', () => {
+  const { parseDxf, convertDxfToDrawing } = load('src/renderer/src/utils/dxfparse/DxfToCCAD.ts')
+  const dxf = [
+    [0, 'SECTION'], [2, 'HEADER'], [9, '$CLAYER'], [8, 'details'], [0, 'ENDSEC'],
+    [0, 'SECTION'], [2, 'TABLES'], [0, 'TABLE'], [2, 'LAYER'],
+    [0, 'LAYER'], [2, 'Details'], [70, 0], [62, 2],
+    [0, 'LAYER'], [2, 'Frozen'], [70, 5], [62, 4],
+    [0, 'LAYER'], [2, 'Off'], [70, 0], [62, -3], [0, 'ENDTAB'], [0, 'ENDSEC'],
+    [0, 'SECTION'], [2, 'ENTITIES'],
+    [0, 'LINE'], [8, 'DETAILS'], [10, 1], [20, 2], [11, 3], [21, 4],
+    [0, 'LINE'], [10, 1], [20, 2], [11, 3], [21, 4],
+    [0, 'ENDSEC'], [0, 'EOF']
+  ].flat().join('\n')
+  const doc = parseDxf(dxf)
+  const flat = convertDxfToDrawing(doc)
+  const details = flat.layers.items.find(layer => layer.name === 'Details')
+  assert.equal(flat.layers.activeId, details.id)
+  assert.equal(flat.components[0].layerId, details.id)
+  assert.equal(flat.components[1].layerId, undefined)
+  assert.equal(flat.layers.items.find(layer => layer.name === 'Frozen').locked, true)
+  for (const name of ['Frozen', 'Off']) assert.equal(flat.layers.items.find(layer => layer.name === name).visible, false)
+
+  const grouped = convertDxfToDrawing(doc, { groupByLayer: true, includeLayers: ['details'] })
+  assert.deepEqual(Array.from(grouped.layers.items, layer => layer.name), ['0', 'Details'])
+  assert.equal(grouped.components.length, 1)
+  assert.equal(grouped.components[0].layerId, details.id)
+  assert.equal(grouped.components[0].components[0].layerId, undefined)
 })

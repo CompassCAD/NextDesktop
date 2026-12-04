@@ -1,4 +1,5 @@
 import { measurementUnits, type MeasurementUnit } from './SettingsOptions'
+import { defaultDrawingLayers, hasLayerChanges, validateDrawingLayers, type DrawingLayers } from '../engine/DrawingLayers'
 
 // Physical paper dimensions in millimetres, short edge first.
 export const paperSizes = {
@@ -134,11 +135,11 @@ export function validateDocumentProperties(value: unknown): DocumentProperties {
 export function decodeDocument(
   source: string,
   next: boolean
-): { components: unknown[]; properties: DocumentProperties | null } {
+): { components: unknown[]; properties: DocumentProperties | null; layers: DrawingLayers | null } {
   const data = JSON.parse(source)
   if (!next) {
     if (!Array.isArray(data)) throw new Error('Legacy documents must contain a component array')
-    return { components: data, properties: null }
+    return { components: data, properties: null, layers: null }
   }
   if (
     !data ||
@@ -147,24 +148,25 @@ export function decodeDocument(
     !Array.isArray(data.components)
   )
     throw new Error('Invalid or unsupported .cnext document version')
-  return { components: data.components, properties: validateDocumentProperties(data.document) }
+  return {
+    components: data.components,
+    properties: validateDocumentProperties(data.document),
+    layers: data.layers === undefined ? defaultDrawingLayers() : validateDrawingLayers(data.layers)
+  }
 }
 
 export function encodeDocument(
   components: unknown[],
   properties: DocumentProperties,
-  next: boolean
+  next: boolean,
+  layers?: DrawingLayers | null
 ): string {
-  return JSON.stringify(
-    next
-      ? {
-          format: 'CompassCAD.Next',
-          version: 1,
-          document: validateDocumentProperties(properties),
-          components
-        }
-      : components,
-    null,
-    next ? 2 : undefined
-  )
+  if (!next) return JSON.stringify(components, (key, value) => key === 'layerId' ? undefined : value)
+  return JSON.stringify({
+    format: 'CompassCAD.Next',
+    version: 1,
+    document: validateDocumentProperties(properties),
+    ...(hasLayerChanges(layers) ? { layers } : {}),
+    components
+  }, null, 2)
 }

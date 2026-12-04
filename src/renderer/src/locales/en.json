@@ -4,7 +4,8 @@
     "body": "Your changes will be lost if you continue without saving.",
     "save": "Save",
     "discard": "Don't Save",
-    "nextRequired": "Choose a .cnext file to preserve the drawing's document properties."
+    "nextRequired": "Choose a .cnext file to preserve the drawing's document properties.",
+    "nextRequiredForLayers": "Choose a .cnext file to preserve the drawing's layers."
   },
   "workflow": {
     "copy": "Copy components",
@@ -146,7 +147,25 @@
       "menu": {
         "properties": "Properties",
         "hierarchy": "Hierarchy",
+        "layers": "Layers",
         "plugins": "Plugins"
+      },
+      "layers": {
+        "add": "Add layer",
+        "rename": "Rename",
+        "remove": "Remove layer",
+        "removeWithObjects": "Remove layer and move its objects to layer 0",
+        "name": "Layer name",
+        "active": "Active",
+        "visible": "Visible",
+        "locked": "Locked",
+        "activateLayer": "Set {layer} as the active drawing layer",
+        "showLayer": "Show layer {layer}",
+        "lockLayer": "Lock layer {layer}",
+        "invalidName": "Enter a unique layer name.",
+        "noActiveLayer": "Show and unlock a layer to draw on it.",
+        "assignSelection": "Move selection to layer",
+        "mixedLayers": "Multiple layers"
       },
       "general": {
         "active": "Active",
@@ -367,6 +386,7 @@
     "nextFiles": "CompassCAD NEXT document",
     "legacyWarningHeading": "Export geometry only to legacy .ccad?",
     "legacyWarning": "Document properties, paper settings, scale and measurement preferences will not be included. Save a .cnext copy to preserve them.",
+    "legacyLayersWarning": "This export includes all geometry and drops layer assignments, visibility, locks and document properties. Save a .cnext copy to preserve them.",
     "unsupported": "Choose a supported document extension (.cnext or .ccad for saving).",
     "openError": "Could not open the document.",
     "saveError": "Could not save the document.",

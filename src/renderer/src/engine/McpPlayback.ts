@@ -34,7 +34,9 @@ export function createMcpPlayback(
   }
   const run = async (request: McpRequest): Promise<unknown> => {
     let completed = 0
-    let expected = JSON.stringify(renderer.logicDisplay?.components)
+    const read = (): { revision: string } =>
+      execute({ ...request, tool: 'get_design', args: {} }) as { revision: string }
+    let expected: string | undefined
     const check = (): void => {
       if (disposed) throw new Error('MCP playback stopped.')
       if (Date.now() > request.deadline) throw new Error('MCP playback expired.')
@@ -44,7 +46,7 @@ export function createMcpPlayback(
       if (isMcpEditTool(request.tool)) {
         if (renderer.readonly || renderer.isEditing)
           throw new Error('Finish the active drawing gesture before continuing.')
-        if (JSON.stringify(renderer.logicDisplay?.components) !== expected)
+        if (expected !== undefined && read().revision !== expected)
           throw new Error('Design changed during playback. Read it again before retrying.')
       }
     }
@@ -74,9 +76,8 @@ export function createMcpPlayback(
           renderer,
           toolSchemas.get_canvas_screenshot.parse(args).maxDimension
         )
-      const read = (): { revision: string } =>
-        execute({ ...request, tool: 'get_design', args: {} }) as { revision: string }
-      if ('revision' in args && args.revision !== read().revision)
+      if (isMcpEditTool(request.tool)) expected = read().revision
+      if ('revision' in args && args.revision !== expected)
         throw new Error('Design changed. Call get_design again before editing.')
       let result: unknown
       if (request.tool === 'set_cursor') {
@@ -106,8 +107,11 @@ export function createMcpPlayback(
           })
         } else {
           const { indexes } = toolSchemas.delete_components.parse(args)
-          if (indexes.some((index) => !renderer.logicDisplay?.components[index]))
+          const logic = renderer.logicDisplay
+          if (!logic || indexes.some(index => !logic.components[index]))
             throw new Error('Unknown component index.')
+          if (logic.layers && indexes.some(index => !logic.canEditLayer(logic.components[index])))
+            throw new Error('A component layer is hidden or locked.')
           for (const index of [...new Set(indexes)].sort((a, b) => b - a))
             steps.push({
               tool: 'delete_components',
@@ -124,7 +128,7 @@ export function createMcpPlayback(
             args: { ...(step.args as object), revision: read().revision }
           })
           completed++
-          expected = JSON.stringify(renderer.logicDisplay?.components)
+          expected = read().revision
           redraw()
           await wait(100)
           check()

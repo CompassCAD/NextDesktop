@@ -20,6 +20,7 @@ import RulerSymbol from '../assets/icons/measure.svg'
 import PropertiesIcon from '../assets/icons/properties.svg'
 import HierarchyIcon from '../assets/icons/hierarchy.svg'
 import PluginsIcon from '../assets/icons/plugin.svg'
+import LayersIcon from '../assets/icons/uplayer.svg'
 import PluginsPanel from '../plugins/PluginsPanel'
 import SearchIcon from '../assets/icons/search.svg'
 import DropDownIcon from '../assets/icons/dropdown.svg'
@@ -44,11 +45,13 @@ import Types from '@renderer/engine/Types'
 import { Vector2 } from '@renderer/engine/Engine'
 import ImagePicker from './ImagePicker'
 import HierarchyContextMenu from './HierarchyContextMenu'
+import LayersPanel from './LayersPanel'
 import { selectHierarchyIndexes } from '../engine/Selection'
 
 enum InspectorState {
   Properties,
   Hierarchy,
+  Layers,
   Plugins
 }
 
@@ -82,7 +85,9 @@ export default function Inspector(): React.ReactElement {
   ]
 
   const { renderer } = useRenderer()
-  const [inspectorState, setInspectorState] = useState<InspectorState>(InspectorState.Properties)
+  const [inspectorTab, setInspectorState] = useState<InspectorState>(InspectorState.Properties)
+  const layers = renderer?.logicDisplay?.layers
+  const inspectorState = !layers && inspectorTab === InspectorState.Layers ? InspectorState.Properties : inspectorTab
   const [component, setComponent] = useState<AnyComponent | null>(null)
   const [isHidden, setIsHidden] = useState<boolean>(false)
   const [hierarchySearch, setHierarchySearch] = useState<string>('')
@@ -102,7 +107,7 @@ export default function Inspector(): React.ReactElement {
   const hierarchyRows = useMemo(() => {
     const rows: { groupId?: string; name?: string; members: { comp: Component; originalIndex: number }[] }[] = []
     const groups = new Map<string, (typeof rows)[number]>()
-    // The last component painted is the first layer shown in the hierarchy.
+    // The hierarchy shows components in reverse paint order.
     for (let originalIndex = componentArray.length - 1; originalIndex >= 0; originalIndex--) {
       const comp = componentArray[originalIndex]
       const member = { comp, originalIndex }
@@ -151,7 +156,8 @@ export default function Inspector(): React.ReactElement {
   const layerDragProps = (indexes: number[], parentGroup?: string): React.ButtonHTMLAttributes<HTMLButtonElement> &
     { 'data-layer-drop'?: 'before' | 'after' } => {
     const index = indexes[0]
-    const canDrag = !!renderer && !renderer.readonly && !renderer.isEditing && !renamingGroup
+    const canDrag = !!renderer && !renderer.readonly && !renderer.isEditing && !renamingGroup &&
+      (!layers || indexes.every(i => renderer.logicDisplay?.canSelect(componentArray[i])))
     const getDropSide = (event: React.DragEvent<HTMLButtonElement>): 'before' | 'after' | null => {
       const drag = layerDrag.current
       if (!canDrag || !drag || drag.components !== renderer.logicDisplay?.components ||
@@ -201,7 +207,7 @@ export default function Inspector(): React.ReactElement {
   const selectHierarchyRow = (key: string, event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }): void => {
     if (!renderer) return
     const row = visibleRows.find(row => row.key === key)
-    if (!row) return
+    if (!row || (layers && !row.indexes.some(i => renderer.logicDisplay?.canSelect(componentArray[i])))) return
     const getRowComponent = (row: (typeof visibleRows)[number]): Component | undefined =>
       row.key.startsWith('component:') ? componentArray[row.indexes[0]] : undefined
     const anchor = selectionAnchor.current
@@ -226,7 +232,7 @@ export default function Inspector(): React.ReactElement {
   const startGroupRename = (id: string): void => {
     if (renderer?.readonly) return
     const row = hierarchy.find(item => item.groupId === id)
-    if (!row) return
+    if (!row || row.members.some(({ comp }) => !renderer?.logicDisplay?.canEditLayer(comp))) return
     cancelRename.current = false
     setGroupNameDraft(row.name ?? '')
     setRenamingGroup(id)
@@ -314,7 +320,7 @@ export default function Inspector(): React.ReactElement {
   }
 
   const animateToComponentOrigin = (index: number): void => {
-    if (!renderer) return
+    if (!renderer || !renderer.logicDisplay?.canSelect(renderer.logicDisplay.components[index])) return
     setInspectorState(InspectorState.Hierarchy)
     const comp: Component = renderer.logicDisplay?.components[index] as Component
     const dest: Vector2 = { x: 0, y: 0 }
@@ -754,6 +760,7 @@ export default function Inspector(): React.ReactElement {
                       {...layerDragProps([item.originalIndex], row.groupId)}
                       className={[styles['componentlist-selector'], selection.includes(item.originalIndex) ? styles['componentlist-selector-selected'] : ''].join(' ')}
                       aria-pressed={selection.includes(item.originalIndex)}
+                      aria-disabled={!!layers && !renderer?.logicDisplay?.canSelect(item.comp)}
                       onClick={event => selectHierarchyRow('component:' + item.originalIndex, event)}
                       onContextMenu={event => openHierarchyMenu(event, 'component:' + item.originalIndex)}
                       onDoubleClick={() => animateToComponentOrigin(item.originalIndex)}>
@@ -763,7 +770,8 @@ export default function Inspector(): React.ReactElement {
                   if (!row.groupId) return members[0]
                   const id = row.groupId
                   const expanded = !!hierarchySearch || !collapsedGroups.has(id)
-                  const selected = row.members.filter(item => item.comp.active).length > 0 && row.members.filter(item => item.comp.active).every(item => selection.includes(item.originalIndex))
+                  const selectable = row.members.filter(item => renderer?.logicDisplay?.canSelect(item.comp))
+                  const selected = selectable.length > 0 && selectable.every(item => selection.includes(item.originalIndex))
                   const groupName = row.name
                   const startRename = (): void => startGroupRename(id)
                   return <div key={id} className={styles['hierarchy-group']}>
@@ -827,11 +835,15 @@ export default function Inspector(): React.ReactElement {
         {hierarchyMenu && inspectorState === InspectorState.Hierarchy && renderer && <HierarchyContextMenu
           position={hierarchyMenu} renderer={renderer} onClose={() => setHierarchyMenu(null)}
           onRename={hierarchyMenu.groupId ? () => startGroupRename(hierarchyMenu.groupId!) : undefined} />}
+        {inspectorState === InspectorState.Layers && renderer && layers && (
+          <LayersPanel renderer={renderer} layers={layers} selection={selection} />
+        )}
         {inspectorState === InspectorState.Plugins && <PluginsPanel />}
       </div>
 
-      <div className={styles['inspector-bottom']}>
+      <div className={`${styles['inspector-bottom']} ${layers ? styles['inspector-bottom-with-layers'] : ''}`}>
         <button
+          title={getLocaleKey('editor.inspector.menu.properties')}
           className={inspectorState === InspectorState.Properties ? styles['active'] : ''}
           onClick={() => setInspectorState(InspectorState.Properties)}
         >
@@ -839,13 +851,23 @@ export default function Inspector(): React.ReactElement {
           <span>{getLocaleKey('editor.inspector.menu.properties')}</span>
         </button>
         <button
+          title={getLocaleKey('editor.inspector.menu.hierarchy')}
           className={inspectorState === InspectorState.Hierarchy ? styles['active'] : ''}
           onClick={() => setInspectorState(InspectorState.Hierarchy)}
         >
           <img width={18} src={HierarchyIcon} alt="" />
           <span>{getLocaleKey('editor.inspector.menu.hierarchy')}</span>
         </button>
+        {layers && <button
+          title={getLocaleKey('editor.inspector.menu.layers')}
+          className={inspectorState === InspectorState.Layers ? styles.active : ''}
+          onClick={() => setInspectorState(InspectorState.Layers)}
+        >
+          <img width={18} src={LayersIcon} alt="" />
+          <span>{getLocaleKey('editor.inspector.menu.layers')}</span>
+        </button>}
         <button
+          title={getLocaleKey('editor.inspector.menu.plugins')}
           className={inspectorState === InspectorState.Plugins ? styles['active'] : ''}
           onClick={() => setInspectorState(InspectorState.Plugins)}
         >

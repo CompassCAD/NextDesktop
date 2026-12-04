@@ -46,7 +46,8 @@ export function createMcpExecutor(renderer: GraphicsRenderer): (request: McpRequ
   let lastDesign = ''
   let revision = crypto.randomUUID()
   const currentRevision = (): string => {
-    const design = JSON.stringify(renderer.logicDisplay?.components)
+    const logic = renderer.logicDisplay
+    const design = logic?.layers ? logic.snapshot() : JSON.stringify(logic?.components)
     if (design !== lastDesign) {
       lastDesign = design
       revision = crypto.randomUUID()
@@ -59,7 +60,7 @@ export function createMcpExecutor(renderer: GraphicsRenderer): (request: McpRequ
     if (!logic) throw new Error('Open a design first.')
     const args = toolSchemas[request.tool].parse(request.args)
     if (request.tool === 'get_design')
-      return { units: 'cm', revision: currentRevision(), components: logic.components }
+      return { units: 'cm', revision: currentRevision(), components: logic.components, ...(logic.layers ? { layers: logic.layers } : {}) }
     if (request.tool === 'set_cursor') return { moved: true }
     if (renderer.readonly || renderer.isEditing)
       throw new Error(
@@ -72,14 +73,26 @@ export function createMcpExecutor(renderer: GraphicsRenderer): (request: McpRequ
       const args = toolSchemas.add_components.parse(request.args)
       if (next.length + args.components.length > 50_000)
         throw new Error('Design component limit reached.')
-      next.push(...args.components.map(makeMcpComponent))
+      if (logic.layers && !logic.canDrawOnActiveLayer)
+        throw new Error('Show and unlock a drawing layer before adding components.')
+      next.push(...args.components.map(value => {
+        const component = makeMcpComponent(value)
+        if (logic.layers) logic.assignActiveLayer(component)
+        return component
+      }))
     } else if (request.tool === 'replace_component') {
       const args = toolSchemas.replace_component.parse(request.args)
-      if (!next[args.index]) throw new Error('Unknown component index.')
-      next[args.index] = makeMcpComponent(args.component)
+      const previous = next[args.index]
+      if (!previous) throw new Error('Unknown component index.')
+      if (logic.layers && !logic.canEditLayer(previous)) throw new Error('The component layer is hidden or locked.')
+      const replacement = makeMcpComponent(args.component)
+      if (previous.layerId) replacement.layerId = previous.layerId
+      next[args.index] = replacement
     } else if (request.tool === 'delete_components') {
       const args = toolSchemas.delete_components.parse(request.args)
       if (args.indexes.some((i) => !next[i])) throw new Error('Unknown component index.')
+      if (logic.layers && args.indexes.some(i => !logic.canEditLayer(next[i])))
+        throw new Error('A component layer is hidden or locked.')
       const indexes = new Set(args.indexes)
       next = next.filter((_, i) => !indexes.has(i))
     } else throw new Error('Unknown operation.')

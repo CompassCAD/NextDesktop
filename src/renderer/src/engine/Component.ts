@@ -13,6 +13,7 @@ export const componentTypes = {
 }
 
 export class Component {
+    declare layerId?: string;
     groupId?: string;
     groupName?: string;
     imageScale?: number;

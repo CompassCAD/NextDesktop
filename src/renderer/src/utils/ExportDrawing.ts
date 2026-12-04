@@ -9,7 +9,8 @@ import { toast } from '../components/Toast'
 export async function exportDrawing(renderer: GraphicsRenderer, format: 'svg' | 'pdf'): Promise<void> {
   try {
     // Snapshot before awaiting fonts, pictures or the save dialog. Never mutate the drawing.
-    const components = JSON.parse(JSON.stringify(renderer.logicDisplay?.components ?? []))
+    const logic = renderer.logicDisplay
+    const components = structuredClone(logic?.components.filter(component => logic.isVisible(component)) ?? [])
     const properties = structuredClone(renderer.documentProperties ?? {
       ...defaultDocumentProperties(), measurementUnit: resolveUnit(renderer.unitMeasure),
       measurementPrecision: renderer.measurementPrecision

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { openModal, closeModal } from '../ModalProvider'
 import { getLocaleKey } from '../../locales/Locale'
 import { aciToHex } from '../../utils/dxfparse/ACadColors'
-import { DxfDocument, getField } from '../../utils/dxfparse/DxfParser'
+import { DxfDocument, getEntityLayerName } from '../../utils/dxfparse/DxfParser'
 import type { DxfToCompassCadOptions } from '../../utils/dxfparse/DxfToCCAD'
 import CloseIcon from '../../assets/icons/close.svg'
 import OpenFolderIcon from '../../assets/icons/openLogic.svg'
@@ -87,7 +87,7 @@ export default function DxfImportModal({
     })
 
     for (const entity of doc.entities) {
-      const layerName = getField(entity, 8) ?? '0'
+      const layerName = getEntityLayerName(entity)
       const key = layerName.toUpperCase()
       let entry = map.get(key)
       if (!entry) {

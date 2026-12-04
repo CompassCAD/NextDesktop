@@ -5,6 +5,10 @@ import { drawMcpCursors } from './McpCursors'
 import { getLocaleKey } from '../locales/Locale'
 import { measurementUnits, resolveUnit } from '../utils/SettingsOptions'
 import { expandGroups, transformComponent } from './Selection'
+import {
+  defaultDrawingLayers, defaultLayerId, isAvailableLayerName, isWritableLayer, pickActiveLayer,
+  type DrawingLayer, type DrawingLayers
+} from './DrawingLayers'
 import { numericPreference } from '../utils/Preferences'
 import { fonts, fontPreference, numberPreference, preference } from '../utils/Preferences'
 import {
@@ -94,20 +98,95 @@ export class GraphicsRenderer {
   getSelection(): number[] {
     const indexes = this.selectedComponents.length ? this.selectedComponents :
       this.selectedComponent === null ? [] : [this.selectedComponent]
-    const components = this.logicDisplay?.components ?? []
-    return this.selectionExpandsGroups === false
-      ? indexes.filter(i => components[i]?.active)
-      : expandGroups(components, indexes)
+    return this.selectableIndexes(indexes, this.selectionExpandsGroups !== false)
+  }
+
+  private selectableIndexes(indexes: number[], expand: boolean): number[] {
+    const logic = this.logicDisplay
+    if (!logic) return []
+    const selectable = [...new Set(indexes)].filter(i => logic.canSelect(logic.components[i]))
+    if (!expand || !selectable.length) return selectable
+    return expandGroups(logic.components, selectable).filter(i => logic.canSelect(logic.components[i]))
   }
 
   setSelection(indexes: number[], expand = true): void {
     this.selectionExpandsGroups = expand
     const components = this.logicDisplay?.components ?? []
-    this.selectedComponents = expand ? expandGroups(components, indexes) : [...new Set(indexes)].filter(i => components[i]?.active)
+    this.selectedComponents = this.selectableIndexes(indexes, expand)
     this.selectedComponent = this.selectedComponents.length === 1 ? this.selectedComponents[0] : null
     this.temporarySelectedComponent = this.selectedComponent
     this.notifyComponentChange()
     if (this.selectedComponent !== null) this.onToolAction?.('select', components[this.selectedComponent])
+  }
+
+  get canManageDrawingLayers(): boolean {
+    return !!this.logicDisplay?.layers && !this.readonly && !this._bulkImportActive &&
+      !this.selectionGesture && !this.dragHandle && !this._dragDidModify
+  }
+
+  private applyDrawingLayers(layers: DrawingLayers): void {
+    const logic = this.logicDisplay!
+    const selected = this.getSelection()
+    logic.layers = layers
+    const nextSelection = this.selectableIndexes(selected, this.selectionExpandsGroups)
+    if (nextSelection.length !== selected.length || nextSelection.some((i, n) => i !== selected[n]))
+      this.setSelection(nextSelection, this.selectionExpandsGroups)
+    if (this.temporarySelectedComponent !== null && !logic.canSelect(logic.components[this.temporarySelectedComponent]))
+      this.temporarySelectedComponent = null
+    this.commitState()
+  }
+
+  addDrawingLayer(name: string): boolean {
+    const layers = this.logicDisplay?.layers
+    if (!layers || !this.canManageDrawingLayers || !isAvailableLayerName(layers.items, name)) return false
+    const layer = { id: crypto.randomUUID(), name: name.trim(), visible: true, locked: false }
+    this.applyDrawingLayers({ items: [...layers.items, layer], activeId: layer.id })
+    return true
+  }
+
+  updateDrawingLayer(id: string, changes: Partial<Pick<DrawingLayer, 'name' | 'visible' | 'locked'>>): boolean {
+    const layers = this.logicDisplay?.layers
+    const layer = this.logicDisplay?.getLayer(id)
+    if (!layers || !layer || !this.canManageDrawingLayers) return false
+    const name = changes.name?.trim() ?? layer.name
+    if ((id === defaultLayerId && name !== layer.name) || !isAvailableLayerName(layers.items, name, id)) return false
+    const next = { ...layer, ...changes, name }
+    if (name === layer.name && next.visible === layer.visible && next.locked === layer.locked) return true
+    const items = layers.items.map(item => item === layer ? next : item)
+    this.applyDrawingLayers({ items, activeId: pickActiveLayer(items, layers.activeId) })
+    return true
+  }
+
+  setActiveDrawingLayer(id: string): void {
+    const layers = this.logicDisplay?.layers
+    const layer = this.logicDisplay?.getLayer(id)
+    if (!layers || !layer || !this.canManageDrawingLayers || layers.activeId === id || !isWritableLayer(layer)) return
+    this.applyDrawingLayers({ ...layers, activeId: id })
+  }
+
+  removeDrawingLayer(id: string): void {
+    const logic = this.logicDisplay
+    const layer = logic?.getLayer(id)
+    if (!logic?.layers || !layer || !this.canManageDrawingLayers || id === defaultLayerId || layer.locked) return
+    const members = logic.components.filter(component => component.layerId === id)
+    const base = logic.getLayer()!
+    if (members.length && !isWritableLayer(base)) return
+    for (const member of members) delete member.layerId
+    const items = logic.layers.items.filter(item => item.id !== id)
+    this.applyDrawingLayers({ items, activeId: pickActiveLayer(items, logic.layers.activeId) })
+  }
+
+  moveSelectionToDrawingLayer(id: string): void {
+    const logic = this.logicDisplay
+    const target = logic?.getLayer(id)
+    if (!logic || !target || !this.canManageDrawingLayers || !isWritableLayer(target)) return
+    const members = this.getSelection().map(i => logic.components[i]).filter(c => (c.layerId ?? defaultLayerId) !== id)
+    if (!members.length) return
+    for (const member of members) {
+      if (id === defaultLayerId) delete member.layerId
+      else member.layerId = id
+    }
+    this.commitState()
   }
 
   private lastPasteSource = ''
@@ -130,10 +209,12 @@ export class GraphicsRenderer {
     }
   }
 
-  private insertCopies(source: Component[], dx: number, dy: number): void {
-    if (!this.logicDisplay || !source.length || this.readonly || this.isEditing) return
+  private insertCopies(source: Component[], dx: number, dy: number, keepLayers = true): void {
+    if (!this.logicDisplay || !source.length || this.readonly || this.isEditing ||
+      (!keepLayers && !this.logicDisplay.canDrawOnActiveLayer)) return
     const staged = new LogicDisplay()
     staged.importJSON(structuredClone(source), staged.components)
+    this.logicDisplay.normalizeLayerAssignments(staged.components)
     const ids = new Map<string, string>()
     for (const component of staged.components) {
       if (component.groupId) {
@@ -141,6 +222,7 @@ export class GraphicsRenderer {
         component.groupId = ids.get(component.groupId)
       }
       transformComponent(component, 1, dx, dy)
+      if (!keepLayers) this.logicDisplay.assignActiveLayer(component)
     }
     const start = this.logicDisplay.components.length
     for (const component of staged.components) this.logicDisplay.components.push(component)
@@ -160,7 +242,7 @@ export class GraphicsRenderer {
       if (!isComponentList(components) || !components.length) throw new Error('Invalid component list')
       const count = source === this.lastPasteSource ? this.pasteCount + 1 : 1
       const delta = count * this.gridSpacing
-      this.insertCopies(components, delta, delta)
+      this.insertCopies(components, delta, delta, false)
       this.lastPasteSource = source
       this.pasteCount = count
     } catch (error) { this.cleanLog(error) }
@@ -222,7 +304,7 @@ export class GraphicsRenderer {
     const boundary = destination === 'front' ? components.length : destination === 'back' ? 0 : destination
     if (!indexes.length || !Number.isInteger(boundary) || boundary < 0 || boundary > components.length) return
 
-    const moving = new Set(indexes)
+    const moving = new Set(this.logicDisplay.layers ? this.selectableIndexes(indexes, false) : indexes)
     const before: number[] = []
     const moved: number[] = []
     const after: number[] = []
@@ -262,7 +344,8 @@ export class GraphicsRenderer {
     const trimmed = name.trim()
     if (this.readonly || !trimmed) return
     const members = this.logicDisplay?.components.filter(component => component.groupId === groupId) ?? []
-    if (!members.length || members.every(component => component.groupName === trimmed)) return
+    if (!members.length || members.some(component => !this.logicDisplay!.canEditLayer(component)) ||
+      members.every(component => component.groupName === trimmed)) return
     for (const component of members) component.groupName = trimmed
     this.saveState()
     this.notifyComponentChange()
@@ -310,10 +393,7 @@ export class GraphicsRenderer {
       this.selectionGesture.indexes.forEach((i, n) => Object.assign(this.logicDisplay!.components[i], this.selectionGesture!.originals[n]))
     } else if (this._dragDidModify) {
       const state = this.undoStack.at(-1)
-      if (state) {
-        this.logicDisplay!.components = []
-        this.logicDisplay!.importJSON(JSON.parse(state), this.logicDisplay!.components)
-      }
+      if (state) this.logicDisplay!.restoreSnapshot(state)
     }
     this.selectionGesture = null
     this.dragHandle = null
@@ -397,7 +477,7 @@ export class GraphicsRenderer {
       return true
     }
     if (e.shiftKey && hit !== null) {
-      const group = expandGroups(this.logicDisplay!.components, [hit])
+      const group = this.selectableIndexes([hit], true)
       this.setSelection(indexes.includes(hit) ? indexes.filter(i => !group.includes(i)) : [...indexes, ...group])
       return true
     }
@@ -995,6 +1075,7 @@ export class GraphicsRenderer {
   async start() {
     this.markDirty('Engine started')
     this.logicDisplay = new LogicDisplay()
+    this.logicDisplay.layers = defaultDrawingLayers()
     this.zoom = 1
     this.temporaryObjectArray = []
     this.keyboard = new KeyboardHandler()
@@ -1044,6 +1125,7 @@ export class GraphicsRenderer {
     this.setSelection([])
     this.selectionGesture = null
     this.dragHandle = null
+    this._dragDidModify = false
     this._quadtree = null
     this._isQuadtreeDirty = true
     this._componentIndexes.clear()
@@ -1407,15 +1489,19 @@ export class GraphicsRenderer {
     if (this._bulkImportActive) return // suppressed during bulk import; caller snapshots once at the end
     for (const component of this.logicDisplay?.components ?? []) {
       const line = component as Line
-      if (line.type !== componentTypes.line || !line.fixedLength) continue
+      if (line.type !== componentTypes.line || !line.fixedLength || !this.logicDisplay!.canEditLayer(line)) continue
       const dx = line.x2 - line.x1, dy = line.y2 - line.y1
       const length = Math.hypot(dx, dy)
       if (Math.abs(length - line.fixedLength) < 1e-10) continue
       line.x2 = line.x1 + (length ? dx / length : 1) * line.fixedLength
       line.y2 = line.y1 + (length ? dy / length : 0) * line.fixedLength
     }
+    this.commitState(invalidateSpatialIndex)
+  }
+
+  private commitState(invalidateSpatialIndex = true): void {
     this.cleanLog('saving state')
-    this.undoStack.push(JSON.stringify(this.logicDisplay?.components))
+    this.undoStack.push(this.logicDisplay?.snapshot() ?? '[]')
     this.cleanLog(this.undoStack)
     if (this.undoStack.length > this.maximumStack) {
       this.undoStack.splice(0, this.undoStack.length - this.maximumStack)
@@ -1464,7 +1550,7 @@ export class GraphicsRenderer {
     this._componentIndexes.clear()
     for (let index = 0; index < components.length; index++) {
       const c = components[index]
-      if (c.active === false) continue
+      if (!this.logicDisplay?.isVisible(c)) continue
       const bbox = this.getComponentBoundaryBox(c)
       boxed.push({ c, bbox, index })
       minX = Math.min(minX, bbox.minX)
@@ -1745,7 +1831,7 @@ export class GraphicsRenderer {
         candidates.sort((a, b) => this._componentIndexes.get(a.item)! - this._componentIndexes.get(b.item)!)
       }
       for (const { item: component, bbox } of candidates) {
-        if (component.active == false) continue
+        if (!this.logicDisplay?.isVisible(component)) continue
         if (!this.isComponentInCamera(bbox)) continue
         if (this.getScreenFootprintPx(component, bbox) < GraphicsRenderer.MIN_VISIBLE_PX) continue
         this.drawComponent(component, moveByX, moveByY)
@@ -2896,6 +2982,7 @@ export class GraphicsRenderer {
   moveComponent(index: number, x: number, y: number): boolean {
     if (index !== null && this.logicDisplay) {
       const component = this.logicDisplay.components[index]
+      if (!this.logicDisplay.canSelect(component)) return false
 
       switch (component.type) {
         case componentTypes.point:
@@ -3028,7 +3115,7 @@ export class GraphicsRenderer {
     // to O(nearby components). Keep original indexes for existing priorities.
     for (const { item } of candidates) {
       const i = this._componentIndexes.get(item)
-      if (i === undefined || item.active === false) continue
+      if (i === undefined || !this.logicDisplay.canSelect(item)) continue
 
       // Calculate intersection data
       const intersection = this.calculateIntersection(i, x, y)
@@ -3196,8 +3283,7 @@ export class GraphicsRenderer {
       const lastState = this.undoStack.length > 0 ? this.undoStack[this.undoStack.length - 1] : null
 
       if (lastState) {
-        this.logicDisplay!.components = []
-        this.logicDisplay?.importJSON(JSON.parse(lastState), this.logicDisplay.components)
+        this.logicDisplay?.restoreSnapshot(lastState)
         this.cleanUpBeforeImport()
         if (this.onComponentArrayChanged) {
           this.cleanLog('[renderer] array changed defined, firing')
@@ -3221,14 +3307,7 @@ export class GraphicsRenderer {
       this.cleanLog('parsed state')
       this.cleanLog(JSON.parse(state != null ? state : '[]')) // Log the parsed state (optional)
 
-      // Clear the current components
-      this.logicDisplay!.components = []
-
-      // Update the display with the next state
-      this.logicDisplay?.importJSON(
-        JSON.parse(state != null ? state : '[]'),
-        this.logicDisplay.components
-      )
+      if (state) this.logicDisplay?.restoreSnapshot(state)
       this.cleanUpBeforeImport()
       if (this.onComponentArrayChanged) {
         this.cleanLog('[renderer] array changed defined, firing')
@@ -3262,7 +3341,8 @@ export class GraphicsRenderer {
     if (this.getSelection().length) { this.deleteSelection(); return }
     this.cleanLog('attempting to delete component')
     this.cleanLog('selected component: ' + this.temporarySelectedComponent)
-    if (this.temporarySelectedComponent != null) {
+    if (this.temporarySelectedComponent != null &&
+      this.logicDisplay?.canSelect(this.logicDisplay.components[this.temporarySelectedComponent])) {
       if (this.logicDisplay!.components.length == 0) this._quadtree = null
       this.logicDisplay!.components.splice(this.temporarySelectedComponent, 1)
       this.markDirty('component deleted')
@@ -3295,19 +3375,17 @@ export class GraphicsRenderer {
             if (type === 'text/plain') {
               const blob = await item.getType('text/plain')
               const text = await blob.text()
-              this.logicDisplay?.addComponent(
+              if (this.logicDisplay?.addComponent(
                 new Label(this.getCursorXLocal(), this.getCursorYLocal(), text)
-              )
-              this.saveState()
+              )) this.saveState()
             } else if (type.startsWith('image/')) {
               const blob = await item.getType(type)
               const arrayBuffer = await blob.arrayBuffer()
               const b64String = this._arraybuf2b64(arrayBuffer)
               const imageUrl = `data:${type};base64,${b64String}`
-              this.logicDisplay?.addComponent(
+              if (this.logicDisplay?.addComponent(
                 new Picture(this.getCursorXLocal(), this.getCursorYLocal(), imageUrl)
-              )
-              this.saveState()
+              )) this.saveState()
             }
           } catch (e) {
             console.log(`err: error reading clipboard: ${e}`)
@@ -3320,6 +3398,7 @@ export class GraphicsRenderer {
   rotateSelected() {
     if (this.logicDisplay && this.selectedComponent != null) {
       const component = this.logicDisplay.components[this.selectedComponent]
+      if (!this.logicDisplay.canSelect(component)) return
       component.rotation = this.normalizeRotation((component.rotation ?? 0) + 90)
       this.updateQuadtreeEntry(component)
       this.notifyComponentChange()
@@ -3348,6 +3427,11 @@ export class GraphicsRenderer {
 
   async performAction(e: MouseEvent, action: number) {
     if (this.contextMenuOpen) return
+    if (this.mode >= this.modes.AddPoint && this.mode <= this.modes.AddBoundbox &&
+      this.logicDisplay?.canDrawOnActiveLayer === false) {
+      this.tooltip = getLocaleKey('editor.inspector.layers.noActiveLayer')
+      return
+    }
     if (this.mode === this.modes.Select && !this.readonly && this.selectionAction(e, action)) return
     switch (this.mode) {
       case this.modes.AddPoint:
@@ -3580,10 +3664,9 @@ export class GraphicsRenderer {
           }
         } else if (action === this.mouseAction.Down) {
           const text = await callTextPrompt(getLocaleKey('editor.drawing.addText'))
-          if (text && text.length > 0) {
-            this.logicDisplay?.addComponent(
-              new Label(this.temporaryPoints[0]!, this.temporaryPoints[1]!, text, this.fontSize)
-            )
+          if (text && this.logicDisplay?.addComponent(
+            new Label(this.temporaryPoints[0]!, this.temporaryPoints[1]!, text, this.fontSize)
+          )) {
             this.saveState()
             this.setMode(this.modes.Select)
           }
@@ -3602,8 +3685,9 @@ export class GraphicsRenderer {
           }
         } else if (action === this.mouseAction.Down) {
           if (this.temporaryShape) {
-            this.logicDisplay?.addComponent(this.temporaryShape)
-            this.saveState()
+            const { x, y } = this.temporaryShape
+            const placed = Object.assign(new Shape(x, y), structuredClone(this.temporaryShape))
+            if (this.logicDisplay?.addComponent(placed)) this.saveState()
           }
         }
         this.tooltip = getLocaleKey('editor.drawing.addShape') + ' (' + getLocaleKey('editor.drawing.cancelHint') + ')'
@@ -3620,10 +3704,9 @@ export class GraphicsRenderer {
           }
         } else if (action === this.mouseAction.Down) {
           const url = await callTextPrompt(getLocaleKey('editor.drawing.imageUrl'))
-          if (url && url.length > 0) {
-            this.logicDisplay?.addComponent(
-              new Picture(this.temporaryPoints[0]!, this.temporaryPoints[1]!, url)
-            )
+          if (url && this.logicDisplay?.addComponent(
+            new Picture(this.temporaryPoints[0]!, this.temporaryPoints[1]!, url)
+          )) {
             this.saveState()
             this.setMode(this.modes.Select)
           }

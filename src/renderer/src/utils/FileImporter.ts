@@ -1,8 +1,9 @@
 import { GraphicsRenderer } from '../engine/Engine'
 import { Component } from '../engine/Component'
 import { LogicDisplay } from '../engine/Logic'
+import { defaultDrawingLayers, hasLayerChanges, type DrawingLayers } from '../engine/DrawingLayers'
 import { getLocaleKey } from '../locales/Locale'
-import { convertDxfToCompassCad, parseDxf } from './dxfparse'
+import { convertDxfToDrawing, parseDxf } from './dxfparse'
 import { promptDxfImportOptions } from '../components/submodals/DxfImportModal'
 import { toast } from '../components/Toast'
 import { callGenericPrompt } from '../components/GenericPrompt'
@@ -14,10 +15,10 @@ import {
 } from './DocumentProperties'
 
 let currentFilePath: string | undefined
-const emptyDrawing = '[null,[]]'
+const emptyDrawing = '[null,"[]"]'
 const savedDrawings = new WeakMap<GraphicsRenderer, string>()
 const snapshot = (renderer: GraphicsRenderer): string =>
-  JSON.stringify([renderer.documentProperties, renderer.logicDisplay?.components ?? []])
+  JSON.stringify([renderer.documentProperties, renderer.logicDisplay?.snapshot() ?? '[]'])
 let confirmingDeparture = false
 
 export async function confirmDrawingDeparture(renderer: GraphicsRenderer): Promise<boolean> {
@@ -51,6 +52,7 @@ export const createNewFile = (
 ): void => {
   renderer.setDocumentProperties(properties)
   renderer.logicDisplay!.components = []
+  renderer.logicDisplay!.layers = defaultDrawingLayers()
   renderer.cleanUpBeforeImport()
   renderer.undoStack = ['[]']
   renderer.redoStack = []
@@ -63,14 +65,23 @@ export const createNewFile = (
   window.dispatchEvent(new Event('drawing-replaced'))
 }
 
-export function replaceDrawing(renderer: GraphicsRenderer, components: unknown[], properties: DocumentProperties | null, filePath?: string): void {
+export function replaceDrawing(
+  renderer: GraphicsRenderer,
+  components: unknown[],
+  properties: DocumentProperties | null,
+  filePath?: string,
+  layers: DrawingLayers | null = null
+): void {
   // Construct everything before replacing the active design, including history.
   const staged = new LogicDisplay()
-  staged.importJSON(components as Component[], staged.components)
+  staged.layers = layers
+  staged.importJSON(components as Component[], staged.components, !!layers)
+  staged.normalizeLayerAssignments()
   renderer.logicDisplay!.components = staged.components
+  renderer.logicDisplay!.layers = staged.layers
   renderer.cleanUpBeforeImport()
   renderer.setDocumentProperties(properties)
-  renderer.undoStack = [renderer.logicDisplay!.exportJSON()]
+  renderer.undoStack = [renderer.logicDisplay!.snapshot()]
   renderer.redoStack = []
   renderer.postDoAfterComponentImport()
   renderer.fitDocumentPaper()
@@ -98,16 +109,17 @@ export const openFileAndParse = async (renderer: GraphicsRenderer): Promise<void
     const source = window.api.readFile(filePath)
     let components: unknown[]
     let properties: DocumentProperties | null = null
+    let layers: DrawingLayers | null = null
     if (['cnext', 'ccad', 'qrocad', 'qrocad2'].includes(ext)) {
-      ;({ components, properties } = decodeDocument(source, ext === 'cnext'))
+      ;({ components, properties, layers } = decodeDocument(source, ext === 'cnext'))
     } else if (ext === 'dxf') {
       const doc = parseDxf(source)
       const fileName = filePath.replace(/^.*[\\/]/, '')
       const options = await promptDxfImportOptions(doc, fileName)
       if (!options) return
-      components = convertDxfToCompassCad(source, options)
+      ;({ components, layers } = convertDxfToDrawing(doc, options))
     } else throw new Error(getLocaleKey('documentProperties.unsupported'))
-    replaceDrawing(renderer, components, properties, filePath)
+    replaceDrawing(renderer, components, properties, filePath, layers)
     window.dispatchEvent(new Event('drawing-opened'))
   } catch (error) {
     void toast(getLocaleKey('documentProperties.openError') + ' ' + String(error))
@@ -119,12 +131,15 @@ export const saveFile = async (
   options?: { forceSaveDialog?: boolean; preserveProperties?: boolean }
 ): Promise<boolean> => {
   try {
-    // Properties always require Next format; imported formats are never overwritten.
+    const logic = renderer.logicDisplay!
+    const hasLayers = hasLayerChanges(logic.layers)
+    const needsNext = !!renderer.documentProperties || hasLayers
+    // Imported formats are never overwritten.
     let targetPath = options?.forceSaveDialog ? undefined : currentFilePath
     if (
       targetPath &&
       extension(targetPath) !== 'cnext' &&
-      (renderer.documentProperties || extension(targetPath) !== 'ccad')
+      (needsNext || extension(targetPath) !== 'ccad')
     )
       targetPath = undefined
     if (!targetPath) {
@@ -138,7 +153,7 @@ export const saveFile = async (
           title: getLocaleKey('editor.sysdialogs.saveFile'),
           filters: [
             { name: getLocaleKey('documentProperties.nextFiles'), extensions: ['cnext'] },
-            ...(options?.preserveProperties && renderer.documentProperties
+            ...(options?.preserveProperties && needsNext
               ? []
               : [{ name: getLocaleKey('editor.sysdialogs.compassFiles'), extensions: ['ccad'] }])
           ],
@@ -151,11 +166,11 @@ export const saveFile = async (
     const next = extension(targetPath) === 'cnext'
     if (!next && extension(targetPath) !== 'ccad')
       throw new Error(getLocaleKey('documentProperties.unsupported'))
-    if (!next && renderer.documentProperties) {
+    if (!next && needsNext) {
       if (options?.preserveProperties)
-        throw new Error(getLocaleKey('unsavedChanges.nextRequired'))
+        throw new Error(getLocaleKey(hasLayers ? 'unsavedChanges.nextRequiredForLayers' : 'unsavedChanges.nextRequired'))
       const answer = await callGenericPrompt(getLocaleKey('documentProperties.legacyWarningHeading'), {
-        body: getLocaleKey('documentProperties.legacyWarning'),
+        body: getLocaleKey(hasLayers ? 'documentProperties.legacyLayersWarning' : 'documentProperties.legacyWarning'),
         buttons: 'yesno'
       })
       if (answer !== 'yes') return false
@@ -167,12 +182,20 @@ export const saveFile = async (
     }
     window.api.writeFile(
       targetPath,
-      encodeDocument(renderer.logicDisplay!.components, properties, next)
+      encodeDocument(logic.components, properties, next, logic.layers)
     )
     if (next && !renderer.documentProperties) renderer.setDocumentProperties(properties)
+    if (next && !logic.layers) {
+      logic.layers = defaultDrawingLayers()
+      renderer.publiclyNotifyComponentArrayChange?.()
+    }
     // A legacy export does not redirect subsequent saves away from the Next document.
-    const saved = next || !renderer.documentProperties
+    const saved = next || !needsNext
     if (saved) {
+      if (!next && logic.layers) {
+        logic.layers = null
+        renderer.publiclyNotifyComponentArrayChange?.()
+      }
       currentFilePath = targetPath
       savedDrawings.set(renderer, snapshot(renderer))
       window.dispatchEvent(new Event('drawing-saved'))

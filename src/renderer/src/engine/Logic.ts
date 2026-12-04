@@ -14,6 +14,7 @@ import {
     Vector,
     BoundBox
 } from "./Component";
+import { defaultDrawingLayers, defaultLayerId, hasLayerChanges, type DrawingLayer, type DrawingLayers } from './DrawingLayers'
 
 /** Validate serialized component trees received from recovery files and the clipboard. */
 export function isComponentList(value: unknown): value is Component[] {
@@ -41,12 +42,74 @@ export function isComponentList(value: unknown): value is Component[] {
 
 export class LogicDisplay {
     components: Array<Component>;
+    private layerState: DrawingLayers | null = null
+    private layersById = new Map<string, DrawingLayer>()
+
+    get layers(): DrawingLayers | null { return this.layerState }
+
+    set layers(value: DrawingLayers | null) {
+        this.layerState = value
+        this.layersById = new Map(value?.items.map(layer => [layer.id, layer]))
+    }
+
+    getLayer(id = defaultLayerId): DrawingLayer | undefined {
+        return this.layersById.get(id)
+    }
+
+    isVisible(component: Component): boolean {
+        return component.active !== false && this.getLayer(component.layerId)?.visible !== false
+    }
+
+    canSelect(component: Component | undefined): boolean {
+        return !!component?.active && this.canEditLayer(component)
+    }
+
+    canEditLayer(component: Component): boolean {
+        const layer = this.getLayer(component.layerId)
+        return !layer || (layer.visible && !layer.locked)
+    }
+
+    get canDrawOnActiveLayer(): boolean {
+        const layer = this.getLayer(this.layers?.activeId)
+        return !layer || (layer.visible && !layer.locked)
+    }
+
+    assignActiveLayer(component: Component): void {
+        const id = this.layers?.activeId
+        if (id && id !== defaultLayerId) component.layerId = id
+        else delete component.layerId
+    }
+
+    normalizeLayerAssignments(components = this.components, topLevel = true): void {
+        for (const component of components) {
+            if (!topLevel || !component.layerId || component.layerId === defaultLayerId || !this.getLayer(component.layerId))
+                delete component.layerId
+            if (component.type === componentTypes.shape)
+                this.normalizeLayerAssignments((component as Shape).components, false)
+        }
+    }
+
+    snapshot(): string {
+        return JSON.stringify(hasLayerChanges(this.layers) ? { components: this.components, layers: this.layers } : this.components)
+    }
+
+    restoreSnapshot(snapshot: string): void {
+        const data = JSON.parse(snapshot)
+        this.components = []
+        if (this.layers) this.layers = Array.isArray(data) ? defaultDrawingLayers() : data.layers
+        this.importJSON(Array.isArray(data) ? data : data.components, this.components, true)
+        this.normalizeLayerAssignments()
+    }
+
     constructor() {
         this.components = new Array()
     }
     // init skipped: what does it do anw?
-    addComponent(component: Component) {
+    addComponent(component: Component): boolean {
+        if (!this.canDrawOnActiveLayer) return false
+        this.assignActiveLayer(component)
         this.components.push(component)
+        return true
     }
     uhh_yeah() {
         this.components.push(new Point(-100, -100));
@@ -86,9 +149,9 @@ export class LogicDisplay {
     exportJSON() {
         return JSON.stringify(this.components);
     }
-    importJSON(arrJSON: Component[], parent: Array<Component>) {
+    importJSON(arrJSON: Component[], parent: Array<Component>, preserveInactive = false) {
         for ( var i = 0; i < arrJSON.length; i++ ) {
-            if ( !arrJSON[i].active )
+            if (!preserveInactive && !arrJSON[i].active)
                 continue;
             
             const previousLength = parent.length;
@@ -189,7 +252,7 @@ export class LogicDisplay {
                 case componentTypes.shape:
                     const shape = arrJSON[i] as Shape;
                     var s = new Shape(shape.x, shape.y);
-                    this.importJSON(shape.components, s.components);
+                    this.importJSON(shape.components, s.components, preserveInactive);
                     parent.push(s);
                     break;
                 case componentTypes.picture:
@@ -217,7 +280,8 @@ export class LogicDisplay {
             }
             if (parent.length > previousLength) {
                 const added = parent[parent.length - 1];
-                for (const key of ['groupId', 'groupName', 'imageScale', 'rotation', 'color', 'radius', 'opacity', 'name'] as const) {
+                if (preserveInactive && arrJSON[i].active === false) added.active = false;
+                for (const key of ['groupId', 'groupName', 'imageScale', 'rotation', 'color', 'radius', 'opacity', 'name', 'layerId'] as const) {
                     if (arrJSON[i][key] !== undefined) Object.assign(added, { [key]: arrJSON[i][key] });
                 }
             }

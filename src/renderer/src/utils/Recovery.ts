@@ -2,7 +2,8 @@ import { isComponentList } from '../engine/Logic'
 import type { GraphicsRenderer } from '../engine/Engine'
 import { getLocaleKey } from '../locales/Locale'
 import { toast } from '../components/Toast'
-import { decodeDocument } from './DocumentProperties'
+import { decodeDocument, defaultDocumentProperties, encodeDocument } from './DocumentProperties'
+import { resolveUnit } from './SettingsOptions'
 import { confirmDrawingDeparture, replaceDrawing } from './FileImporter'
 
 function failure(error: unknown): void {
@@ -17,19 +18,26 @@ export async function openBackup(renderer: GraphicsRenderer, pending?: string): 
     const drawing = decodeDocument(source, !source.trimStart().startsWith('['))
     if (!isComponentList(drawing.components)) throw new Error(getLocaleKey('workflow.invalidBackup'))
     if (!(await confirmDrawingDeparture(renderer))) return false
-    replaceDrawing(renderer, drawing.components, drawing.properties)
+    replaceDrawing(renderer, drawing.components, drawing.properties, undefined, drawing.layers)
     renderer.setMode(renderer.modes.Select)
     return true
   } catch (error) { failure(error); return false }
 }
 
 export function startRecovery(renderer: GraphicsRenderer): () => void {
-  // History contains committed geometry, including undo/redo, without drag previews.
+  // History contains committed geometry and layers, including undo/redo, without drag previews.
   const snapshot = (): string => {
-    const geometry = renderer.undoStack.at(-1) ?? '[]'
-    return renderer.documentProperties
-      ? '{"format":"CompassCAD.Next","version":1,"document":' + JSON.stringify(renderer.documentProperties) + ',"components":' + geometry + '}'
-      : geometry
+    const source = renderer.undoStack.at(-1) ?? '[]'
+    if (!renderer.documentProperties && !renderer.logicDisplay?.layers) return source
+    const state = JSON.parse(source)
+    const properties = renderer.documentProperties ?? {
+      ...defaultDocumentProperties(),
+      measurementUnit: resolveUnit(renderer.unitMeasure),
+      measurementPrecision: renderer.measurementPrecision
+    }
+    return Array.isArray(state)
+      ? encodeDocument(state, properties, true)
+      : encodeDocument(state.components, properties, true, state.layers)
   }
   let previous = snapshot()
   let revision = 0

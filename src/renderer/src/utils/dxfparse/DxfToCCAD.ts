@@ -41,7 +41,8 @@
  */
 
 import { componentTypes } from '../../engine/Component'
-import { DxfDocument, DxfEntity, getField, getFieldNum, parseDxf } from './DxfParser'
+import { defaultDrawingLayers, defaultLayerId, pickActiveLayer, type DrawingLayer, type DrawingLayers } from '../../engine/DrawingLayers'
+import { DxfDocument, DxfEntity, DxfLayer, getEntityLayerName, getField, getFieldNum, parseDxf } from './DxfParser'
 import { aciToHex } from './ACadColors'
 
 // ---------------------------------------------------------------------------
@@ -129,13 +130,14 @@ export interface CompassPolygonJSON {
   enableStroke: boolean
 }
 
-export type CompassComponentJSON =
+export type CompassComponentJSON = (
   | CompassPointJSON
   | CompassLineLikeJSON
   | CompassArcJSON
   | CompassLabelJSON
   | CompassShapeJSON
   | CompassPolygonJSON
+) & { layerId?: string }
 
 // ---------------------------------------------------------------------------
 // Options
@@ -357,10 +359,12 @@ class Converter {
   private opts: ResolvedOptions
   private doc: DxfDocument
   private nextId = 1
+  private readonly layerDefinitions: Map<string, DxfLayer>
 
   constructor(doc: DxfDocument, opts: ResolvedOptions) {
     this.doc = doc
     this.opts = opts
+    this.layerDefinitions = new Map(Array.from(doc.layers.values(), layer => [layer.name.toUpperCase(), layer]))
   }
 
   private tx(v: number): number {
@@ -374,21 +378,19 @@ class Converter {
     return { x: this.tx(x), y: this.ty(y) }
   }
 
-  private resolveColor(entity: DxfEntity, layerName: string | undefined): string {
+  private resolveColor(entity: DxfEntity, layerName: string): string {
     const ownColor = getField(entity, 62)
     if (ownColor !== undefined) {
       const idx = parseInt(ownColor, 10)
       if (!Number.isNaN(idx) && idx !== 256 && idx !== 0) return aciToHex(idx)
     }
-    if (layerName) {
-      const layer = this.doc.layers.get(layerName)
-      if (layer) return aciToHex(layer.colorIndex)
-    }
+    const layer = this.layerDefinitions.get(layerName.toUpperCase())
+    if (layer) return aciToHex(layer.colorIndex)
     return aciToHex(7) // default white, matching AutoCAD's default layer color
   }
 
-  private layerAllowed(layerName: string | undefined): boolean {
-    const name = (layerName ?? '').toUpperCase()
+  private layerAllowed(layerName: string): boolean {
+    const name = layerName.toUpperCase()
     if (this.opts.excludeLayers.has(name)) return false
     if (this.opts.includeLayers && !this.opts.includeLayers.has(name)) return false
     return true
@@ -600,9 +602,7 @@ class Converter {
     }
   }
 
-  private convertEntity(entity: DxfEntity): CompassComponentJSON | CompassComponentJSON[] | null {
-    const layerName = getField(entity, 8)
-    if (!this.layerAllowed(layerName)) return null
+  private convertEntity(entity: DxfEntity, layerName: string): CompassComponentJSON | CompassComponentJSON[] | null {
     const color = this.resolveColor(entity, layerName)
 
     switch (entity.type) {
@@ -623,32 +623,53 @@ class Converter {
     }
   }
 
-  convert(): CompassComponentJSON[] {
+  convert(): { components: CompassComponentJSON[]; layers: DrawingLayers } {
+    const layersByName = new Map<string, DrawingLayer>()
+    const layerFor = (name: string): DrawingLayer => {
+      const key = name.toUpperCase()
+      const definition = this.layerDefinitions.get(key)
+      const existing = layersByName.get(key)
+      if (existing) return existing
+      const layer = {
+        id: key === defaultLayerId ? defaultLayerId : `dxf:${key}`,
+        name: definition?.name ?? name,
+        visible: definition?.visible ?? true,
+        locked: definition?.locked ?? false
+      }
+      layersByName.set(key, layer)
+      return layer
+    }
+    layersByName.set(defaultLayerId, this.layerAllowed(defaultLayerId) ? layerFor(defaultLayerId) : defaultDrawingLayers().items[0])
+    for (const definition of this.layerDefinitions.values()) {
+      if (this.layerAllowed(definition.name)) layerFor(definition.name)
+    }
     const byLayer = new Map<string, CompassComponentJSON[]>()
     const flat: CompassComponentJSON[] = []
 
     for (const entity of this.doc.entities) {
-      const converted = this.convertEntity(entity)
-      if (!converted) continue
+      const layerName = getEntityLayerName(entity)
+      if (!this.layerAllowed(layerName)) continue
+      const layer = layerFor(layerName)
+      const converted = this.convertEntity(entity, layerName)
+      if (!converted || (Array.isArray(converted) && !converted.length)) continue
       const list = Array.isArray(converted) ? converted : [converted]
 
       if (this.opts.groupByLayer) {
-        const layerName = getField(entity, 8) ?? '0'
-        if (!byLayer.has(layerName)) byLayer.set(layerName, [])
-        byLayer.get(layerName)!.push(...list)
+        if (!byLayer.has(layer.name)) byLayer.set(layer.name, [])
+        byLayer.get(layer.name)!.push(...list)
       } else {
+        for (const component of list) if (layer.id !== defaultLayerId) component.layerId = layer.id
         flat.push(...list)
       }
     }
 
-    if (!this.opts.groupByLayer) return flat
-
-    const shapes: CompassComponentJSON[] = []
     for (const [layerName, components] of byLayer) {
-      shapes.push({
+      const { id } = layerFor(layerName)
+      flat.push({
         active: true,
         type: componentTypes.shape,
         name: layerName,
+        ...(id !== defaultLayerId ? { layerId: id } : {}),
         opacity: 100,
         rotation: 0,
         x: 0,
@@ -656,7 +677,9 @@ class Converter {
         components
       })
     }
-    return shapes
+    const items = [...layersByName.values()]
+    const preferred = layersByName.get(this.doc.activeLayer?.toUpperCase() ?? defaultLayerId)
+    return { components: flat, layers: { items, activeId: pickActiveLayer(items, preferred?.id ?? defaultLayerId) } }
   }
 }
 
@@ -670,9 +693,11 @@ class Converter {
  * `components` to `[]` first).
  */
 export function convertDxfToCompassCad(dxfText: string, options: DxfToCompassCadOptions = {}): CompassComponentJSON[] {
-  const doc = parseDxf(dxfText)
-  const resolved = resolveOptions(options)
-  return new Converter(doc, resolved).convert()
+  return convertDxfToDrawing(parseDxf(dxfText), options).components
+}
+
+export function convertDxfToDrawing(doc: DxfDocument, options: DxfToCompassCadOptions = {}) {
+  return new Converter(doc, resolveOptions(options)).convert()
 }
 
 /** Lower-level entry point if you want the structured DXF data without converting it. */

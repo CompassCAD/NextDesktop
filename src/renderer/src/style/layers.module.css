@@ -1,0 +1,96 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 2px;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.toolbar button,
+.nameForm input,
+.assignment select {
+  color: var(--text);
+  background: var(--primary);
+  border: 1px solid var(--outline);
+  border-radius: 6px;
+  font: inherit;
+  padding: 5px 8px;
+}
+
+.toolbar button:enabled:hover,
+.selected {
+  background: var(--secondary);
+}
+
+.toolbar button:disabled {
+  opacity: 0.45;
+}
+
+.nameForm,
+.nameForm label,
+.assignment {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nameForm input,
+.assignment select {
+  min-width: 0;
+}
+
+.nameForm [role='alert'] {
+  color: #ffa9a9;
+  font-size: 0.85em;
+}
+
+.layers {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.85em;
+}
+
+.layers th, .layers td {
+  padding: 4px 2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.layers th:first-child {
+  width: 40%;
+  text-align: left;
+  padding-left: 6px;
+}
+
+.layers thead {
+  border-bottom: 1px solid var(--outline);
+}
+
+.layers th button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.panel p {
+  margin: 0;
+  font-size: 0.85em;
+}

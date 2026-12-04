@@ -33,6 +33,8 @@ export interface DxfLayer {
   name: string
   /** AutoCAD Color Index. 256 = BYLAYER (shouldn't normally appear here), 7 = default white/black. */
   colorIndex: number
+  visible: boolean
+  locked: boolean
 }
 
 export interface DxfDocument {
@@ -40,6 +42,7 @@ export interface DxfDocument {
   entities: DxfEntity[]
   /** $INSUNITS header value if present (4 = millimeters, 1 = inches, 0 = unitless, ...). */
   insUnits: number | null
+  activeLayer?: string
 }
 
 /** Splits the raw file text into group-code/value pairs. */
@@ -103,6 +106,10 @@ function getField(entity: DxfEntity, code: number): string | undefined {
   return f?.value
 }
 
+export function getEntityLayerName(entity: DxfEntity): string {
+  return getField(entity, 8)?.trim() || '0'
+}
+
 function getFieldNum(entity: DxfEntity, code: number, fallback = 0): number {
   const raw = getField(entity, code)
   if (raw === undefined) return fallback
@@ -139,10 +146,16 @@ function parseLayers(pairs: DxfPair[]): Map<string, DxfLayer> {
   const records = splitIntoRecords(pairs, layerTableStart, layerTableEnd === -1 ? tablesRange.end : layerTableEnd)
   for (const rec of records) {
     if (rec.type !== 'LAYER') continue
-    const name = getField(rec, 2)
+    const name = getField(rec, 2)?.trim()
     if (!name) continue
-    const colorIndex = Math.abs(getFieldNum(rec, 62, 7)) // negative 62 = layer is "off", color index is still valid
-    layers.set(name, { name, colorIndex })
+    const color = getFieldNum(rec, 62, 7)
+    const flags = getFieldNum(rec, 70)
+    layers.set(name, {
+      name,
+      colorIndex: Math.abs(color),
+      visible: color >= 0 && !(flags & 1),
+      locked: !!(flags & 4)
+    })
   }
   return layers
 }
@@ -188,26 +201,21 @@ function parseEntities(pairs: DxfPair[]): DxfEntity[] {
   return result
 }
 
-function parseInsUnits(pairs: DxfPair[]): number | null {
-  for (let i = 0; i < pairs.length; i++) {
-    if (pairs[i].code === 9 && pairs[i].value.trim() === '$INSUNITS') {
-      const next = pairs[i + 1]
-      if (next) {
-        const n = parseInt(next.value.trim(), 10)
-        if (!Number.isNaN(n)) return n
-      }
-    }
-  }
-  return null
+function headerValue(pairs: DxfPair[], name: string, code: number): string | undefined {
+  const index = pairs.findIndex(pair => pair.code === 9 && pair.value.trim() === name)
+  const next = index < 0 ? undefined : pairs[index + 1]
+  return next?.code === code ? next.value.trim() : undefined
 }
 
 /** Parses raw DXF file text into a structured document (layers + entities). */
 export function parseDxf(text: string): DxfDocument {
   const pairs = tokenizeDxf(text)
+  const insUnits = parseInt(headerValue(pairs, '$INSUNITS', 70) ?? '', 10)
   return {
     layers: parseLayers(pairs),
     entities: parseEntities(pairs),
-    insUnits: parseInsUnits(pairs)
+    insUnits: Number.isNaN(insUnits) ? null : insUnits,
+    activeLayer: headerValue(pairs, '$CLAYER', 8)
   }
 }
 
